@@ -69,7 +69,7 @@ it('renders the immediate editor without a library read, retains failed input an
     .mockResolvedValue({ quote_record: record, library_entry: entry });
   view();
   const text = screen.getByLabelText('The words you want to keep');
-  await waitFor(() => expect(text).toHaveFocus());
+  expect(text).not.toHaveFocus();
   expect(
     screen.getByRole('button', { name: 'Extract text from image' }),
   ).toBeEnabled();

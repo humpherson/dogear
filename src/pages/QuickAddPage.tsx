@@ -71,8 +71,6 @@ export function QuickAddPage() {
           key={itemType}
           creating
           collection
-          focusOnMount
-          scrollOnMount={false}
           showPrivacyHint={false}
           itemType={itemType}
           initial={drafts[itemType]}

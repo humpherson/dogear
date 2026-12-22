@@ -296,8 +296,6 @@ export function AddWordsPage() {
                 initial={drafts[itemType]}
                 onDraftChange={keepDraft}
                 collection={!!collection}
-                focusOnMount={!!collection}
-                scrollOnMount={!selectedCollectionId}
                 showPrivacyHint={false}
                 onSubmit={(values) => mutation.mutate(values)}
                 pending={
