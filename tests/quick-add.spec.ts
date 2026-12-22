@@ -51,7 +51,7 @@ test('Quick add captures OCR and definitions, creates empty entries, organises a
     .getByRole('link', { name: 'Quick add', exact: true });
   await quick.click();
   const text = page.getByLabel('The words you want to keep');
-  await expect(text).toBeFocused();
+  await expect(text).not.toBeFocused();
   await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0);
   expect((await owner.rpc('get_library_entries')).data).toEqual([]);
   // Real OCR in the immediate editor, with no parent selection.

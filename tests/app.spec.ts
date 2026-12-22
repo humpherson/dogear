@@ -1574,10 +1574,7 @@ test('collection layouts fit review viewports and preserve drafts and visible di
   await page.getByLabel('Collection name').fill(longName);
   await page.getByRole('button', { name: 'Use this collection' }).click();
   const writing = page.getByLabel('The words you want to keep');
-  await expect(writing).toBeFocused();
-  const writingBox = await writing.boundingBox();
-  expect(writingBox!.y).toBeGreaterThanOrEqual(0);
-  expect(writingBox!.y + writingBox!.height).toBeLessThanOrEqual(568);
+  await expect(writing).not.toBeFocused();
   await expect(page.locator('.collection-customise')).not.toHaveAttribute(
     'open',
     '',

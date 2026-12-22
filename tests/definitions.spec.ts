@@ -63,6 +63,7 @@ async function add(page: Page) {
     .click();
   await expect(page).toHaveURL(/#\/words\/new$/);
   await page.getByRole('button', { name: /^Choose Words to Explore/ }).click();
+  await expect(page.getByLabel('The words you want to keep')).not.toBeFocused();
 }
 
 test('extracts a cropped photo locally, preserves drafts and saves reviewed words', async ({
