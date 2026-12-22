@@ -1,12 +1,15 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { ReactCrop, type PercentCrop } from 'react-image-crop';
+import { Camera, ImagePlus } from 'lucide-react';
 import 'react-image-crop/dist/ReactCrop.css';
 import {
   cropPhoto,
   decodePhoto,
   extractImageText,
   photoBlob,
+  prepareImageText,
+  type PreparedImageText,
   wholeImage,
   type OcrProgress,
 } from '../../services/imageTextService';
@@ -25,6 +28,8 @@ export default function ImageTextDialog({
   const objectUrl = useRef('');
   const generation = useRef(0);
   const task = useRef<AbortController | null>(null);
+  const prepared = useRef<PreparedImageText | null>(null);
+  const focusChooser = useRef(false);
   const [url, setUrl] = useState('');
   const [crop, setCrop] = useState<PercentCrop>(wholeImage);
   const [busy, setBusy] = useState(false);
@@ -34,17 +39,27 @@ export default function ImageTextDialog({
   const [error, setError] = useState('');
   const [result, setResult] = useState('');
 
+  function warmUp() {
+    try {
+      prepared.current = prepareImageText();
+    } catch {
+      prepared.current = null;
+    } // A failed warm-up must not block selection.
+  }
+
   useEffect(() => {
     const element = dialog.current!;
     const previousFocus = document.activeElement as HTMLElement | null;
     const overflow = document.body.style.overflow;
     element.showModal();
     document.body.style.overflow = 'hidden';
+    warmUp();
     return () => {
       // This counter invalidates async work; it is deliberately read at cleanup.
       // eslint-disable-next-line react-hooks/exhaustive-deps
       generation.current++;
       task.current?.abort();
+      prepared.current?.dispose();
       element.close();
       document.body.style.overflow = overflow;
       previousFocus?.focus();
@@ -52,6 +67,33 @@ export default function ImageTextDialog({
       if (source.current) source.current.width = source.current.height = 0;
     };
   }, []);
+
+  useEffect(() => {
+    if (!url && focusChooser.current) {
+      focusChooser.current = false;
+      dialog.current
+        ?.querySelector<HTMLInputElement>('input[type="file"]')
+        ?.focus();
+    }
+  }, [url]);
+
+  function clearPhoto() {
+    generation.current++;
+    task.current?.abort();
+    prepared.current?.dispose();
+    prepared.current = null;
+    if (objectUrl.current) URL.revokeObjectURL(objectUrl.current);
+    objectUrl.current = '';
+    if (source.current) source.current.width = source.current.height = 0;
+    source.current = null;
+    focusChooser.current = true;
+    setUrl('');
+    setCrop({ ...wholeImage });
+    setResult('');
+    setError('');
+    setBusy(false);
+    warmUp();
+  }
 
   async function showPhoto(canvas: HTMLCanvasElement, token: number) {
     try {
@@ -106,9 +148,14 @@ export default function ImageTextDialog({
       canvas = cropPhoto(source.current, crop);
       const blob = await photoBlob(canvas);
       controller.signal.throwIfAborted();
-      const text = await extractImageText(blob, controller.signal, (value) => {
-        if (token === generation.current) setProgress(value);
-      });
+      const text = await extractImageText(
+        blob,
+        controller.signal,
+        (value) => {
+          if (token === generation.current) setProgress(value);
+        },
+        prepared.current || undefined,
+      );
       if (token !== generation.current) return;
       if (!text)
         setError('No text was found. Adjust the crop or try a clearer photo.');
@@ -150,10 +197,13 @@ export default function ImageTextDialog({
             : 'Select the passage you want to keep.'}
         </p>
       </header>
-      <div className="image-text-body">
-        {!result && (
+      <div
+        className={`image-text-body ${!url && !result ? 'image-text-empty' : ''}`}
+      >
+        {!result && !url && (
           <div className="image-text-tools">
             <label className="image-text-file secondary">
+              <ImagePlus size={40} aria-hidden="true" />
               Choose photo
               <input
                 type="file"
@@ -166,6 +216,7 @@ export default function ImageTextDialog({
               />
             </label>
             <label className="image-text-file secondary">
+              <Camera size={40} aria-hidden="true" />
               Take photo
               <input
                 type="file"
@@ -186,32 +237,34 @@ export default function ImageTextDialog({
             <textarea id={`${id}-result`} value={result} readOnly rows={8} />
           </>
         ) : url ? (
-          <div className="image-text-crop">
-            <ReactCrop
-              crop={crop}
-              onChange={(_, percent) => setCrop(percent)}
-              disabled={busy}
-              keepSelection
-              minWidth={24}
-              minHeight={24}
-              ariaLabels={{
-                cropArea: 'Selected passage. Use arrow keys to move.',
-                nwDragHandle: 'Resize top left',
-                nDragHandle: 'Resize top',
-                neDragHandle: 'Resize top right',
-                eDragHandle: 'Resize right',
-                seDragHandle: 'Resize bottom right',
-                sDragHandle: 'Resize bottom',
-                swDragHandle: 'Resize bottom left',
-                wDragHandle: 'Resize left',
-              }}
-            >
-              <img
-                src={url}
-                alt="Photo to extract text from"
-                draggable={false}
-              />
-            </ReactCrop>
+          <div className="image-text-preview">
+            <div className="image-text-crop">
+              <ReactCrop
+                crop={crop}
+                onChange={(_, percent) => setCrop(percent)}
+                disabled={busy}
+                keepSelection
+                minWidth={24}
+                minHeight={24}
+                ariaLabels={{
+                  cropArea: 'Selected passage. Use arrow keys to move.',
+                  nwDragHandle: 'Resize top left',
+                  nDragHandle: 'Resize top',
+                  neDragHandle: 'Resize top right',
+                  eDragHandle: 'Resize right',
+                  seDragHandle: 'Resize bottom right',
+                  sDragHandle: 'Resize bottom',
+                  swDragHandle: 'Resize bottom left',
+                  wDragHandle: 'Resize left',
+                }}
+              >
+                <img
+                  src={url}
+                  alt="Photo to extract text from"
+                  draggable={false}
+                />
+              </ReactCrop>
+            </div>
           </div>
         ) : null}
         <div role="status" aria-live="polite" className="image-text-status">
@@ -225,6 +278,14 @@ export default function ImageTextDialog({
         </div>
       </div>
       <footer className="image-text-footer">
+        {url && !result && (
+          <>
+            <button type="button" className="secondary" onClick={clearPhoto}>
+              Clear
+            </button>
+            <span className="image-text-divider" aria-hidden="true" />
+          </>
+        )}
         <button type="button" className="secondary" onClick={onClose}>
           {result ? 'Discard' : 'Cancel'}
         </button>

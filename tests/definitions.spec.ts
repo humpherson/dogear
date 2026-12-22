@@ -80,14 +80,14 @@ test('extracts a cropped photo locally, preserves drafts and saves reviewed word
   const image = await page.evaluate(() => {
     const canvas = document.createElement('canvas');
     canvas.width = 1400;
-    canvas.height = 600;
+    canvas.height = 2000;
     const context = canvas.getContext('2d')!;
     context.fillStyle = 'white';
-    context.fillRect(0, 0, 1400, 600);
+    context.fillRect(0, 0, 1400, 2000);
     context.fillStyle = 'black';
     context.font = '64px Arial';
     context.fillText('Keep the words that stay.', 60, 150);
-    context.fillText('Leave this line behind.', 60, 500);
+    context.fillText('Leave this line behind.', 60, 1700);
     return canvas.toDataURL('image/png').split(',')[1];
   });
   const photo = {
@@ -106,10 +106,23 @@ test('extracts a cropped photo locally, preserves drafts and saves reviewed word
     name: 'Extract text from image',
     exact: true,
   });
+  expect(assetRequests).toEqual([]);
   await trigger.click();
   const dialog = page.getByRole('dialog', { name: 'Extract text from image' });
   await expect(dialog).toBeVisible();
-  expect(assetRequests).toEqual([]);
+  await expect.poll(() => assetRequests.length).toBeGreaterThan(0);
+  if (isMobile) {
+    const tiles = dialog.locator('.image-text-file');
+    const first = (await tiles.nth(0).boundingBox())!;
+    const second = (await tiles.nth(1).boundingBox())!;
+    expect(second.y).toBeGreaterThanOrEqual(first.y + first.height);
+    expect(first.width).toBeGreaterThan(page.viewportSize()!.width * 0.85);
+    expect(first.height).toBeGreaterThan(150);
+    expect(Math.abs(first.height - second.height)).toBeLessThan(2);
+  }
+  await page.screenshot({
+    path: test.info().outputPath('photo-choice-tiles.png'),
+  });
   await expect(dialog.locator('input[capture="environment"]')).toHaveAttribute(
     'type',
     'file',
@@ -117,6 +130,11 @@ test('extracts a cropped photo locally, preserves drafts and saves reviewed word
   await dialog.getByLabel('Choose photo').setInputFiles(photo);
   const preview = dialog.getByAltText('Photo to extract text from');
   await expect(preview).toBeVisible();
+  await expect(dialog.getByLabel('Choose photo')).toHaveCount(0);
+  await expect(dialog.getByLabel('Take photo')).toHaveCount(0);
+  await expect(
+    dialog.getByRole('button', { name: 'Clear', exact: true }),
+  ).toBeVisible();
   await expect(
     dialog.getByRole('button', { name: 'Extract text', exact: true }),
   ).toBeEnabled();
@@ -208,6 +226,14 @@ test('extracts a cropped photo locally, preserves drafts and saves reviewed word
   await trigger.click();
   await dialog.getByLabel('Choose photo').setInputFiles(photo);
   await expect(preview).toBeVisible();
+  await dialog.getByRole('button', { name: 'Clear', exact: true }).click();
+  await expect(preview).not.toBeVisible();
+  await expect(dialog.getByLabel('Choose photo')).toBeFocused();
+  await expect(
+    dialog.getByRole('button', { name: 'Extract text', exact: true }),
+  ).toBeDisabled();
+  await dialog.getByLabel('Choose photo').setInputFiles(photo);
+  await expect(preview).toBeVisible();
   await expect(
     dialog.getByRole('button', { name: 'Extract text', exact: true }),
   ).toBeEnabled();
@@ -276,6 +302,9 @@ test('extracts a cropped photo locally, preserves drafts and saves reviewed word
   await expect(definition.getByLabel('Meaning', { exact: true })).toHaveValue(
     /Keep the words that stay\./,
   );
+  expect(
+    assetRequests.filter((url) => url.endsWith('/eng.traineddata.gz')),
+  ).toHaveLength(1);
 });
 const meaning = [
   {

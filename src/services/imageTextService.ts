@@ -96,71 +96,142 @@ export function photoBlob(canvas: HTMLCanvasElement): Promise<Blob> {
 
 export type OcrProgress = { label: string; percent?: number };
 export type OcrReply =
+  | { type: 'ready' }
   | { type: 'progress'; progress: OcrProgress }
   | { type: 'result'; text: string }
   | { type: 'error' };
+
+export type PreparedImageText = {
+  readonly disposed: boolean;
+  recognize: (
+    image: Blob,
+    signal: AbortSignal,
+    onProgress: (progress: OcrProgress) => void,
+  ) => Promise<string>;
+  dispose: () => void;
+};
+
+// One owned worker tree per open photo dialog. Preparation receives no image.
+// A recognition attempt consumes/disposes it so private image memory is freed.
+export function prepareImageText(): PreparedImageText {
+  const worker = new Worker(
+    new URL('../workers/imageTextWorker.ts', import.meta.url),
+    { type: 'module' },
+  );
+  let disposed = false,
+    ready = false;
+  let failure: Error | undefined;
+  let resolveJob: ((text: string) => void) | undefined;
+  let rejectJob: ((error: unknown) => void) | undefined;
+  let progress: ((value: OcrProgress) => void) | undefined;
+  let removeAbort = () => {};
+  const timeoutError = () =>
+    new Error('Extraction took too long. Try cropping a smaller passage.');
+  let timeout = window.setTimeout(
+    () => finish(undefined, timeoutError()),
+    120_000,
+  );
+  function finish(text?: string, error?: unknown) {
+    if (disposed) return;
+    disposed = true;
+    failure = error instanceof Error ? error : undefined;
+    window.clearTimeout(timeout);
+    removeAbort();
+    worker.onmessage = null;
+    worker.onerror = null;
+    worker.terminate();
+    if (error) rejectJob?.(error);
+    else resolveJob?.(text || '');
+    resolveJob = undefined;
+    rejectJob = undefined;
+    progress = undefined;
+  }
+  worker.onmessage = ({ data }: MessageEvent<OcrReply>) => {
+    if (data.type === 'ready') {
+      ready = true;
+      if (resolveJob) progress?.({ label: 'Reading your passage…' });
+    } else if (data.type === 'progress') progress?.(data.progress);
+    else if (data.type === 'result') finish(data.text);
+    else
+      finish(
+        undefined,
+        new Error(
+          'Text extraction failed. Try another photo or type the words yourself.',
+        ),
+      );
+  };
+  worker.onerror = (event) => {
+    event.preventDefault();
+    finish(
+      undefined,
+      new Error(
+        'Text recognition could not load. Check your connection and try again.',
+      ),
+    );
+  };
+  const base = new URL(
+    `${import.meta.env.BASE_URL}ocr/`,
+    window.location.origin,
+  ).href;
+  try {
+    worker.postMessage({ type: 'prepare', base });
+  } catch (error) {
+    finish(undefined, error);
+  }
+  return {
+    get disposed() {
+      return disposed;
+    },
+    recognize(image, signal, onProgress) {
+      signal.throwIfAborted();
+      if (disposed)
+        return Promise.reject(
+          failure || new Error('Text recognition was cancelled.'),
+        );
+      if (resolveJob)
+        return Promise.reject(
+          new Error('Text recognition is already running.'),
+        );
+      return new Promise((resolve, reject) => {
+        resolveJob = resolve;
+        rejectJob = reject;
+        progress = onProgress;
+        window.clearTimeout(timeout);
+        timeout = window.setTimeout(
+          () => finish(undefined, timeoutError()),
+          120_000,
+        );
+        const abort = () => finish(undefined, signal.reason);
+        signal.addEventListener('abort', abort, { once: true });
+        removeAbort = () => signal.removeEventListener('abort', abort);
+        onProgress({
+          label: ready
+            ? 'Reading your passage…'
+            : 'Loading English text recognition…',
+        });
+        try {
+          worker.postMessage({ type: 'recognize', image });
+        } catch (error) {
+          finish(undefined, error);
+        }
+      });
+    },
+    dispose: () =>
+      finish(
+        undefined,
+        new DOMException('Text recognition cancelled.', 'AbortError'),
+      ),
+  };
+}
 
 export function extractImageText(
   image: Blob,
   signal: AbortSignal,
   onProgress: (progress: OcrProgress) => void,
+  prepared?: PreparedImageText,
 ): Promise<string> {
   signal.throwIfAborted();
-  // An owned outer worker lets cancellation terminate Tesseract and its child
-  // even while createWorker() is still loading the recognition engine.
-  return new Promise((resolve, reject) => {
-    const worker = new Worker(
-      new URL('../workers/imageTextWorker.ts', import.meta.url),
-      { type: 'module' },
-    );
-    let settled = false;
-    const finish = (text?: string, error?: unknown) => {
-      if (settled) return;
-      settled = true;
-      worker.onmessage = null;
-      worker.onerror = null;
-      worker.terminate();
-      window.clearTimeout(timeout);
-      signal.removeEventListener('abort', abort);
-      if (error) reject(error);
-      else resolve(text || '');
-    };
-    const abort = () => finish(undefined, signal.reason);
-    const timeout = window.setTimeout(
-      () =>
-        finish(
-          undefined,
-          new Error(
-            'Extraction took too long. Try cropping a smaller passage.',
-          ),
-        ),
-      120_000,
-    );
-    signal.addEventListener('abort', abort, { once: true });
-    worker.onmessage = ({ data }: MessageEvent<OcrReply>) => {
-      if (data.type === 'progress') onProgress(data.progress);
-      else if (data.type === 'result') finish(data.text);
-      else
-        finish(
-          undefined,
-          new Error(
-            'Text extraction failed. Try another photo or type the words yourself.',
-          ),
-        );
-    };
-    worker.onerror = (event) => {
-      event.preventDefault();
-      finish(
-        undefined,
-        new Error(
-          'Text recognition could not load. Check your connection and try again.',
-        ),
-      );
-    };
-    const base = new URL(
-      `${import.meta.env.BASE_URL}ocr/`,
-      window.location.origin,
-    ).href;
-    worker.postMessage({ image, base });
-  });
+  const session =
+    prepared && !prepared.disposed ? prepared : prepareImageText();
+  return session.recognize(image, signal, onProgress);
 }

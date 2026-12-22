@@ -21,6 +21,11 @@ vi.mock('../services/imageTextService', async (original) => ({
   decodePhoto: vi.fn(),
   photoBlob: vi.fn(),
   extractImageText: vi.fn(),
+  prepareImageText: vi.fn(() => ({
+    disposed: false,
+    recognize: vi.fn(),
+    dispose: vi.fn(),
+  })),
   cropPhoto: vi.fn(),
 }));
 const canvas = () => {
@@ -31,6 +36,7 @@ const canvas = () => {
 };
 const photo = () => new File(['image'], 'photo.png', { type: 'image/png' });
 beforeEach(() => {
+  vi.clearAllMocks();
   Object.defineProperty(HTMLDialogElement.prototype, 'showModal', {
     configurable: true,
     value: function (this: HTMLDialogElement) {
@@ -100,6 +106,56 @@ it('keeps the dialog open when Strict Mode replays effects and delivers a stale 
   await choose();
   await userEvent.click(screen.getByRole('button', { name: 'Cancel' }));
   expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+});
+
+it('prepares recognition before photo selection without sending an image', () => {
+  render(<Harness />);
+  expect(images.prepareImageText).toHaveBeenCalled();
+  expect(vi.mocked(images.prepareImageText).mock.lastCall).toEqual([]);
+  expect(images.extractImageText).not.toHaveBeenCalled();
+});
+
+it('hides selection tiles for a photo and clears its memory before showing them again', async () => {
+  const source = canvas();
+  vi.mocked(images.decodePhoto).mockResolvedValueOnce(source);
+  render(<Harness />);
+  await choose();
+  expect(screen.queryByLabelText('Choose photo')).not.toBeInTheDocument();
+  expect(screen.queryByLabelText('Take photo')).not.toBeInTheDocument();
+  const engine = vi.mocked(images.prepareImageText).mock.results.at(-1)!.value;
+  await userEvent.click(screen.getByRole('button', { name: 'Clear' }));
+  expect(engine.dispose).toHaveBeenCalled();
+  expect(source.width).toBe(0);
+  expect(URL.revokeObjectURL).toHaveBeenCalledWith('blob:photo');
+  expect(screen.getByLabelText('Choose photo')).toHaveFocus();
+  expect(screen.getByLabelText('Take photo')).toBeEnabled();
+  expect(
+    screen.queryByAltText('Photo to extract text from'),
+  ).not.toBeInTheDocument();
+  expect(screen.getByRole('button', { name: 'Extract text' })).toBeDisabled();
+});
+
+it('clearing during recognition cancels the old image and ignores its late text', async () => {
+  const result = vi.fn();
+  let finish!: (text: string) => void;
+  vi.mocked(images.extractImageText).mockImplementationOnce(
+    () =>
+      new Promise((resolve) => {
+        finish = resolve;
+      }),
+  );
+  render(<Harness result={result} />);
+  await choose();
+  await userEvent.click(screen.getByRole('button', { name: 'Extract text' }));
+  await waitFor(() => expect(images.extractImageText).toHaveBeenCalled());
+  const signal = vi.mocked(images.extractImageText).mock.lastCall![1];
+  await userEvent.click(screen.getByRole('button', { name: 'Clear' }));
+  expect(signal.aborted).toBe(true);
+  await act(async () => {
+    finish('Old image text');
+  });
+  expect(result).not.toHaveBeenCalled();
+  expect(screen.getByLabelText('Choose photo')).toBeEnabled();
 });
 
 it('offers explicit insertion choices when the destination has text', async () => {
