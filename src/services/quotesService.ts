@@ -51,6 +51,16 @@ export type CollectionSavedQuote = {
   quote_record: Quote;
   library_entry: FullLibraryEntry;
 };
+export async function saveQuickItem(
+  input: SavedItemInput,
+): Promise<CollectionSavedQuote> {
+  const { data, error } = await db().rpc('save_quick_item', {
+    item: savedItemSchema.parse(input),
+  });
+  if (error) throw error;
+  if (!data?.[0]) throw new Error('The words could not be saved.');
+  return data[0] as unknown as CollectionSavedQuote;
+}
 export async function saveCollectionQuote(
   input: SavedItemInput,
   target: { id: string } | CollectionDraft,

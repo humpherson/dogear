@@ -130,8 +130,8 @@ export function MoveQuoteDialog({
         >
           <Dialog.Title>Move this {label}</Dialog.Title>
           <Dialog.Description>
-            Choose a new home and review its credits. Moving the final item also
-            removes its previous book or collection from your library.
+            Choose a new home and review its credits. Your previous book or
+            collection stays in your library, even when empty.
           </Dialog.Description>
           <form
             autoComplete="off"

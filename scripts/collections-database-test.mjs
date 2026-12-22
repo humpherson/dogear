@@ -182,8 +182,9 @@ try {
     'book-to-collection move snapshots original attribution',
   );
   check(
-    into.source_entry === null && into.source_remaining_count === 0,
-    'moving last book quote removes its library association',
+    into.source_entry?.quotes[0].count === 0 &&
+      into.source_remaining_count === 0,
+    'moving last book quote retains its empty library association',
   );
   check(
     (
@@ -226,8 +227,8 @@ try {
     target_id: id,
   });
   check(
-    back.source_entry === null,
-    'collection-to-collection move cleans up an empty source',
+    back.source_entry?.quotes[0].count === 0,
+    'collection-to-collection move retains an empty source',
   );
   const edited = await rpc(a.client, 'edit_library_quote', {
     quote_id: original.id,
@@ -386,8 +387,9 @@ try {
   for (const item of all.data)
     await rpc(a.client, 'delete_library_quote', { quote_id: item.id });
   check(
-    !(await a.client.from('collections').select('id').eq('id', id)).data.length,
-    'last quote deletion removes collection',
+    (await a.client.from('collections').select('id').eq('id', id)).data
+      .length === 1,
+    'last quote deletion retains collection',
   );
   const solo = await make(
     a.client,
@@ -464,6 +466,7 @@ try {
     }),
   ]);
   assert.ifError(removed.error);
+  assert.ifError(saved.error);
   const remaining = (
     await a.client
       .from('quotes')
@@ -471,7 +474,7 @@ try {
       .eq('collection_id', race.library_entry.id)
   ).data;
   check(
-    saved.error ? remaining.length === 0 : remaining.length === 1,
+    remaining.length === 1,
     'last-delete and save race loses no confirmed quote',
   );
   const before = await book(a.client, 'Concurrent book source'),

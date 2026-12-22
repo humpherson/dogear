@@ -415,8 +415,8 @@ try {
     );
   check(
     (await a.client.from('user_books').select('id').eq('id', user_book_id)).data
-      .length === 0,
-    'last quote removes library entry',
+      .length === 1,
+    'last quote retains empty library entry',
   );
   const emptyHero = await a.client.rpc('get_random_library_quote');
   assert.ifError(emptyHero.error);
@@ -542,8 +542,8 @@ try {
           .from('user_books')
           .select('id')
           .eq('id', legacy.data[0].user_book_id)
-      ).data.length === 0,
-      'legacy last-quote cleanup still works',
+      ).data.length === 1,
+      'legacy deletion retains empty entry',
     );
   } finally {
     await admin
@@ -636,8 +636,8 @@ try {
           .from('user_books')
           .select('id')
           .eq('id', row.library_entry.id)
-      ).data.length === 0,
-      'result delete preserves last-quote cleanup',
+      ).data.length === 1,
+      'result delete retains the empty entry',
     );
     check(
       !!(

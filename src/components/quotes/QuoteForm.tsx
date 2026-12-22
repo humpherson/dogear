@@ -1,6 +1,7 @@
 import { normaliseTerm } from '../../services/dictionaryService';
+import { Camera } from 'lucide-react';
 import { Spinner } from '../ui/LoadingIndicator';
-import { useEffect, useId, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useId, useRef, useState } from 'react';
 import { useForm, useWatch, type Resolver } from 'react-hook-form';
 import { DictionaryLookup } from './DictionaryLookup';
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -10,12 +11,14 @@ import {
   type SavedItemInput,
   type EditorFields,
 } from '../../lib/validation';
+const ImageTextDialog = lazy(() => import('./ImageTextDialog'));
 export function QuoteForm({
   itemType = 'quote',
   onDraftChange,
   creating = false,
   collection = false,
   focusOnMount = false,
+  scrollOnMount = true,
   showPrivacyHint = true,
   showCredits = collection,
   initial,
@@ -25,18 +28,21 @@ export function QuoteForm({
   onCancel,
   disabled = false,
   pendingLabel = 'Saving…',
+  submitLabel,
 }: {
   itemType?: 'quote' | 'definition';
   onDraftChange?: (draft: EditorFields) => void;
   creating?: boolean;
   collection?: boolean;
   focusOnMount?: boolean;
+  scrollOnMount?: boolean;
   showPrivacyHint?: boolean;
   showCredits?: boolean;
   initial?: EditorFields;
   onSubmit: (data: SavedItemInput) => void;
   pending: boolean;
   pendingLabel?: string;
+  submitLabel?: string;
   disabled?: boolean;
   error?: string;
   onCancel?: () => void;
@@ -44,6 +50,9 @@ export function QuoteForm({
   const definition = itemType === 'definition';
   const id = useId();
   const form = useRef<HTMLFormElement>(null);
+  const [imageOpen, setImageOpen] = useState(false);
+  const [imageApplied, setImageApplied] = useState(false);
+  const focusAfterImage = useRef(false);
   const [detailsOpen, setDetailsOpen] = useState(() =>
     Boolean(
       initial &&
@@ -83,12 +92,24 @@ export function QuoteForm({
   const term = useWatch({ control, name: 'term' }) || '';
   const meaning = useWatch({ control, name: 'text' }) || '';
   useEffect(() => {
+    if (!imageOpen && focusAfterImage.current) {
+      focusAfterImage.current = false;
+      setFocus('text');
+    }
+  }, [imageOpen, setFocus]);
+  useEffect(() => {
     if (!focusOnMount) return;
+    if (!scrollOnMount) {
+      form.current
+        ?.querySelector<HTMLElement>(definition ? 'input' : 'textarea')
+        ?.focus({ preventScroll: true });
+      return;
+    }
     setFocus(definition ? 'term' : 'text');
     form.current
       ?.querySelector(definition ? 'input' : 'textarea')
       ?.scrollIntoView?.({ block: 'center' });
-  }, [definition, focusOnMount, setFocus]);
+  }, [definition, focusOnMount, scrollOnMount, setFocus]);
   useEffect(() => {
     // Validation may reveal a previously collapsed field. Focus after it opens.
     const field = (
@@ -102,9 +123,10 @@ export function QuoteForm({
       name="quote-editor"
       onChange={() => onDraftChange?.(getValues())}
       ref={form}
-      onSubmit={handleSubmit((values) =>
-        onSubmit((definition ? definitionSchema : quoteSchema).parse(values)),
-      )}
+      onSubmit={handleSubmit((values) => {
+        if (!imageOpen)
+          onSubmit((definition ? definitionSchema : quoteSchema).parse(values));
+      })}
       className="quote-form"
       aria-busy={pending}
     >
@@ -146,26 +168,81 @@ export function QuoteForm({
       <label htmlFor={`${id}-quote-text`}>
         {definition ? 'Meaning' : 'The words you want to keep'}
       </label>
-      <textarea
-        autoComplete="off"
-        id={`${id}-quote-text`}
-        rows={7}
-        placeholder={
-          definition
-            ? 'Explain what this word or phrase means…'
-            : 'A sentence, a passage, a little perspective…'
-        }
-        {...register('text')}
-        aria-invalid={!!errors.text}
-        aria-describedby={
-          showPrivacyHint
-            ? `${id}-quote-text-error ${id}-visibility`
-            : `${id}-quote-text-error`
-        }
-      />
+      <div className="quote-text-input">
+        <textarea
+          autoComplete="off"
+          id={`${id}-quote-text`}
+          rows={7}
+          placeholder={
+            definition
+              ? 'Explain what this word or phrase means…'
+              : 'A sentence, a passage, a little perspective…'
+          }
+          {...register('text')}
+          aria-invalid={!!errors.text}
+          aria-describedby={
+            showPrivacyHint
+              ? `${id}-quote-text-error ${id}-visibility`
+              : `${id}-quote-text-error`
+          }
+        />
+        <button
+          type="button"
+          className="quote-text-camera"
+          aria-label="Extract text from image"
+          title="Extract text from image"
+          disabled={pending || disabled || imageOpen}
+          onClick={() => setImageOpen(true)}
+        >
+          <Camera size={22} aria-hidden="true" />
+        </button>
+      </div>
       <p id={`${id}-quote-text-error`} className="field-error">
         {errors.text?.message}
       </p>
+      {imageApplied && (
+        <p role="status" className="hint">
+          Text inserted. Check the words before saving.
+        </p>
+      )}
+      {imageOpen && (
+        <Suspense
+          fallback={
+            <div role="status">
+              Loading photo tools…{' '}
+              <button
+                type="button"
+                className="text-button"
+                onClick={() => setImageOpen(false)}
+              >
+                Cancel
+              </button>
+            </div>
+          }
+        >
+          <ImageTextDialog
+            onClose={() => setImageOpen(false)}
+            onResult={(text, mode) => {
+              const current = getValues('text') || '';
+              if (!mode && current.trim()) return false;
+              setValue(
+                'text',
+                mode === 'append' && current.trim()
+                  ? `${current.trimEnd()}\n\n${text}`
+                  : text,
+                { shouldDirty: true, shouldValidate: true },
+              );
+              if (definition)
+                setValue('lookup_attribution', null, { shouldDirty: true });
+              onDraftChange?.(getValues());
+              focusAfterImage.current = true;
+              setImageApplied(true);
+              setImageOpen(false);
+              return true;
+            }}
+          />
+        </Suspense>
+      )}
       <details
         className="quote-details"
         open={
@@ -268,18 +345,19 @@ export function QuoteForm({
       )}
       <div className="actions">
         <button
-          disabled={pending || disabled}
+          disabled={pending || disabled || imageOpen}
           type="submit"
           aria-busy={pending}
         >
           {pending && <Spinner />}
           {pending
             ? pendingLabel
-            : initial && !creating
-              ? 'Save changes'
-              : definition
-                ? 'Keep this definition'
-                : 'Keep this quote'}
+            : submitLabel ||
+              (initial && !creating
+                ? 'Save changes'
+                : definition
+                  ? 'Keep this definition'
+                  : 'Keep this quote')}
         </button>
         {onCancel && (
           <button

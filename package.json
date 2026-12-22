@@ -7,13 +7,16 @@
     "node": ">=22.22.2 <23 || >=24 <25"
   },
   "scripts": {
+    "ocr:assets": "node scripts/prepare-ocr.mjs",
+    "predev": "npm run ocr:assets",
+    "prebuild": "npm run ocr:assets",
     "dev": "vite --host 127.0.0.1",
     "build": "tsc -b && vite build",
     "preview": "vite preview --host 127.0.0.1",
     "lint": "eslint .",
     "typecheck": "tsc -b --pretty false",
     "test": "vitest",
-    "test:db": "node --env-file-if-exists=.env.local scripts/database-test.mjs && node --env-file-if-exists=.env.local scripts/collections-database-test.mjs && node --env-file-if-exists=.env.local scripts/definitions-database-test.mjs",
+    "test:db": "node --env-file-if-exists=.env.local scripts/database-test.mjs && node --env-file-if-exists=.env.local scripts/collections-database-test.mjs && node --env-file-if-exists=.env.local scripts/definitions-database-test.mjs && node --env-file-if-exists=.env.local scripts/quick-add-database-test.mjs",
     "test:e2e": "playwright test",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
@@ -27,11 +30,14 @@
     "@radix-ui/react-alert-dialog": "^1.2.1",
     "@supabase/supabase-js": "^2.118.0",
     "@tanstack/react-query": "^5.104.5",
+    "@tesseract.js-data/eng": "^1.0.0",
     "lucide-react": "^1.61.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "react-hook-form": "^7.91.0",
+    "react-image-crop": "^12.0.0",
     "react-router-dom": "^7.18.4",
+    "tesseract.js": "^7.0.0",
     "zod": "^4.6.7"
   },
   "devDependencies": {

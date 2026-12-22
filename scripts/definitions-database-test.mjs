@@ -262,9 +262,9 @@ try {
     'moving definition preserves term and dictionary source',
   );
   check(
-    moved.source_entry === null &&
+    moved.source_entry?.item_counts.total === 0 &&
       moved.destination_entry.item_counts.definition === 1,
-    'last-item move cleans up source and counts destination',
+    'last-item move retains empty source and counts destination',
   );
   const collection = moved.destination_entry.id;
   const extra = (
@@ -310,11 +310,13 @@ try {
   for (const row of rows.data)
     await rpc(a.client, 'delete_library_item', { item_id: row.id });
   check(
-    (await rpc(a.client, 'get_library_entry', {
-      entry_kind: 'collection',
-      entry_id: collection,
-    })) === null,
-    'last definition deletion removes empty collection',
+    (
+      await rpc(a.client, 'get_library_entry', {
+        entry_kind: 'collection',
+        entry_id: collection,
+      })
+    ).item_counts.total === 0,
+    'last definition deletion retains empty collection',
   );
   check(
     (await rpc(a.client, 'get_random_library_item')) === null,

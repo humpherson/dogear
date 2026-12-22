@@ -187,8 +187,13 @@ it('uses the server remaining count and leaves other accounts untouched after de
     user_book_id: 'ub',
     remaining_count: 0,
   });
-  expect(client.getQueryData(libraryKey('reader'))).toEqual([]);
-  expect(client.getQueryData(bookKey('reader', 'ub'))).toBeNull();
+  expect(client.getQueryData(libraryKey('reader'))).toMatchObject([
+    { id: 'ub', quotes: [{ count: 0 }] },
+  ]);
+  expect(client.getQueryData(bookKey('reader', 'ub'))).toMatchObject({
+    id: 'ub',
+    quotes: [{ count: 0 }],
+  });
   expect(client.getQueryData(quotesKey('reader', 'ub'))).toEqual([]);
   expect(client.getQueryData(libraryKey('other'))).toEqual([
     { id: 'other-book' },

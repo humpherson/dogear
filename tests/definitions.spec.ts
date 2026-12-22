@@ -64,6 +64,219 @@ async function add(page: Page) {
   await expect(page).toHaveURL(/#\/words\/new$/);
   await page.getByRole('button', { name: /^Choose Words to Explore/ }).click();
 }
+
+test('extracts a cropped photo locally, preserves drafts and saves reviewed words', async ({
+  page,
+  context,
+  isMobile,
+}) => {
+  test.setTimeout(120000);
+  await login(page);
+  await add(page);
+  await page
+    .locator('.quote-form')
+    .screenshot({ path: test.info().outputPath('words-editor-camera.png') });
+  // Generate a deterministic printed-text fixture without third-party images.
+  const image = await page.evaluate(() => {
+    const canvas = document.createElement('canvas');
+    canvas.width = 1400;
+    canvas.height = 600;
+    const context = canvas.getContext('2d')!;
+    context.fillStyle = 'white';
+    context.fillRect(0, 0, 1400, 600);
+    context.fillStyle = 'black';
+    context.font = '64px Arial';
+    context.fillText('Keep the words that stay.', 60, 150);
+    context.fillText('Leave this line behind.', 60, 500);
+    return canvas.toDataURL('image/png').split(',')[1];
+  });
+  const photo = {
+    name: 'printed-passage.png',
+    mimeType: 'image/png',
+    buffer: Buffer.from(image, 'base64'),
+  };
+  const assetRequests: string[] = [],
+    writes: string[] = [];
+  context.on('request', (request) => {
+    if (request.url().includes('/ocr/')) assetRequests.push(request.url());
+    if (!['GET', 'OPTIONS'].includes(request.method()))
+      writes.push(request.url());
+  });
+  const trigger = page.getByRole('button', {
+    name: 'Extract text from image',
+    exact: true,
+  });
+  await trigger.click();
+  const dialog = page.getByRole('dialog', { name: 'Extract text from image' });
+  await expect(dialog).toBeVisible();
+  expect(assetRequests).toEqual([]);
+  await expect(dialog.locator('input[capture="environment"]')).toHaveAttribute(
+    'type',
+    'file',
+  );
+  await dialog.getByLabel('Choose photo').setInputFiles(photo);
+  const preview = dialog.getByAltText('Photo to extract text from');
+  await expect(preview).toBeVisible();
+  await expect(
+    dialog.getByRole('button', { name: 'Extract text', exact: true }),
+  ).toBeEnabled();
+  const bottom = dialog.getByRole('button', {
+    name: 'Resize bottom',
+    exact: true,
+  });
+  const handle = (await bottom.boundingBox())!;
+  expect(handle.width).toBeGreaterThanOrEqual(44);
+  expect(handle.height).toBeGreaterThanOrEqual(44);
+  const bounds = (await preview.boundingBox())!;
+  const start = {
+    x: handle.x + handle.width / 2,
+    y: handle.y + handle.height / 2,
+  };
+  const end = {
+    x: bounds.x + bounds.width / 2,
+    y: bounds.y + bounds.height * 0.5,
+  };
+  if (isMobile) {
+    // Exercise the browser's real touch-to-pointer path in mobile Chromium.
+    const touch = await context.newCDPSession(page);
+    await touch.send('Input.dispatchTouchEvent', {
+      type: 'touchStart',
+      touchPoints: [start],
+    });
+    for (let step = 1; step <= 8; step++) {
+      await touch.send('Input.dispatchTouchEvent', {
+        type: 'touchMove',
+        touchPoints: [
+          {
+            x: start.x + ((end.x - start.x) * step) / 8,
+            y: start.y + ((end.y - start.y) * step) / 8,
+          },
+        ],
+      });
+    }
+    await touch.send('Input.dispatchTouchEvent', {
+      type: 'touchEnd',
+      touchPoints: [],
+    });
+    await touch.detach();
+  } else {
+    await page.mouse.move(start.x, start.y);
+    await page.mouse.down();
+    await page.mouse.move(end.x, end.y, { steps: 8 });
+    await page.mouse.up();
+  }
+  // Keyboard adjustments work too, and selection survives viewport changes.
+  await bottom.focus();
+  await bottom.press('ArrowUp');
+  const before = await dialog
+    .locator('.ReactCrop__crop-selection')
+    .getAttribute('style');
+  const viewport = page.viewportSize()!;
+  await page.setViewportSize({ width: 320, height: 568 });
+  await expect(
+    dialog.getByRole('button', { name: 'Extract text', exact: true }),
+  ).toBeInViewport();
+  expect(
+    await dialog.locator('.ReactCrop__crop-selection').getAttribute('style'),
+  ).toBe(before);
+  expect(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth <= innerWidth,
+    ),
+  ).toBe(true);
+  expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+  await page.screenshot({ path: test.info().outputPath('crop-at-320px.png') });
+  await dialog
+    .getByRole('button', { name: 'Extract text', exact: true })
+    .click();
+  const text = page.getByLabel('The words you want to keep');
+  await expect(text).toHaveValue(/Keep the words that stay\./, {
+    timeout: 60000,
+  });
+  await expect(text).not.toHaveValue(/Leave this line behind/);
+  await expect(dialog).not.toBeVisible();
+  await expect.poll(() => page.workers().length).toBe(0);
+  expect(writes).toEqual([]);
+  expect(assetRequests.length).toBeGreaterThan(2);
+  const base = new URL(page.url());
+  expect(
+    assetRequests.every((url) =>
+      url.startsWith(`${base.origin}${base.pathname}ocr/`),
+    ),
+  ).toBe(true);
+  // Re-open and cancel without changing the extracted draft.
+  await trigger.click();
+  await dialog.getByLabel('Choose photo').setInputFiles(photo);
+  await expect(preview).toBeVisible();
+  await expect(
+    dialog.getByRole('button', { name: 'Extract text', exact: true }),
+  ).toBeEnabled();
+  await dialog.getByRole('button', { name: 'Cancel', exact: true }).click();
+  await expect(trigger).toBeFocused();
+  await expect(text).toHaveValue(/Keep the words that stay\./);
+  await page.setViewportSize(viewport);
+  await text.fill('Keep the words that stay. Reviewed.');
+  await page.getByRole('button', { name: 'Keep this quote' }).click();
+  await expect(
+    page
+      .getByText('Keep the words that stay. Reviewed.', { exact: true })
+      .first(),
+  ).toBeVisible();
+  // Editing replaces the card text with a textarea value, so retain its position.
+  const card = page.locator('.quote-card').first();
+  await card.getByRole('button', { name: 'Edit', exact: true }).click();
+  await card.getByRole('button', { name: 'Extract text from image' }).click();
+  await dialog.getByLabel('Choose photo').setInputFiles(photo);
+  await dialog
+    .getByRole('button', { name: 'Extract text', exact: true })
+    .click();
+  await expect(dialog.getByLabel('Extracted text')).toHaveValue(
+    /Keep the words that stay\./,
+    { timeout: 60000 },
+  );
+  await expect(card.getByLabel('The words you want to keep')).toHaveValue(
+    'Keep the words that stay. Reviewed.',
+  );
+  await dialog.getByRole('button', { name: 'Append', exact: true }).click();
+  await expect(card.getByLabel('The words you want to keep')).toHaveValue(
+    /Reviewed\.\n\nKeep the words/,
+  );
+  await card.getByRole('button', { name: 'Save changes', exact: true }).click();
+  await expect(card.getByLabel('The words you want to keep')).not.toBeVisible();
+  await add(page);
+  await page.getByRole('button', { name: 'Definition', exact: true }).click();
+  await page.getByLabel('Word or phrase').fill('passage');
+  await page.getByLabel('Meaning', { exact: true }).fill('A previous meaning.');
+  await trigger.click();
+  await dialog.getByLabel('Choose photo').setInputFiles(photo);
+  await dialog
+    .getByRole('button', { name: 'Extract text', exact: true })
+    .click();
+  await expect(dialog.getByLabel('Extracted text')).toHaveValue(
+    /Keep the words that stay\./,
+    { timeout: 60000 },
+  );
+  await dialog.getByRole('button', { name: 'Replace', exact: true }).click();
+  await expect(page.getByLabel('Meaning', { exact: true })).toHaveValue(
+    /Keep the words that stay\./,
+  );
+  await expect(page.getByLabel('Word or phrase')).toHaveValue('passage');
+  await page
+    .getByRole('button', { name: 'Keep this definition', exact: true })
+    .click();
+  await expect(
+    page.getByRole('heading', { name: 'passage', exact: true }),
+  ).toBeVisible();
+  const definition = page.locator('.quote-card').first();
+  await definition.getByRole('button', { name: 'Edit', exact: true }).click();
+  await definition
+    .getByRole('button', { name: 'Extract text from image' })
+    .click();
+  await dialog.getByRole('button', { name: 'Cancel', exact: true }).click();
+  await expect(definition.getByLabel('Meaning', { exact: true })).toHaveValue(
+    /Keep the words that stay\./,
+  );
+});
 const meaning = [
   {
     word: 'serendipity',
@@ -226,11 +439,17 @@ test('definitions share the quote lifecycle, dictionary selection, filters and p
     .getByRole('alertdialog')
     .getByRole('button', { name: 'Delete definition', exact: true })
     .click();
-  await expect(page).toHaveURL(/#\/library$/);
+  await expect(page.getByText(/No words here yet/)).toBeVisible();
+  await page.getByRole('link', { name: 'Library', exact: true }).click();
   await expect(
     page.getByRole('heading', { name: 'Vocabulary', exact: true }),
-  ).toHaveCount(0);
-  await expect(page.locator('.book-card')).toContainText('1 quote kept');
+  ).toHaveCount(1);
+  await expect(
+    page.locator('.book-card').filter({ hasText: 'Words to Explore' }),
+  ).toContainText('1 quote kept');
+  await expect(
+    page.locator('.book-card').filter({ hasText: 'Vocabulary' }),
+  ).toContainText('0 words kept');
 });
 test('lookup failures and stale requests never block a manually saved definition', async ({
   page,

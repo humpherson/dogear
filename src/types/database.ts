@@ -88,6 +88,7 @@ export type Database = {
           icon: string;
           icon_colour: string;
           id: string;
+          is_quick_add: boolean;
           name: string;
           text_colour: string;
           updated_at: string;
@@ -101,6 +102,7 @@ export type Database = {
           icon?: string;
           icon_colour?: string;
           id?: string;
+          is_quick_add?: boolean;
           name: string;
           text_colour?: string;
           updated_at?: string;
@@ -113,6 +115,7 @@ export type Database = {
           icon?: string;
           icon_colour?: string;
           id?: string;
+          is_quick_add?: boolean;
           name?: string;
           text_colour?: string;
           updated_at?: string;
@@ -250,7 +253,16 @@ export type Database = {
       [_ in never]: never;
     };
     Functions: {
+      add_library_book: { Args: { book: Json }; Returns: Json };
+      add_library_collection: {
+        Args: { appearance?: Json; collection_name: string };
+        Returns: Json;
+      };
       collection_quote_payload: { Args: { input: Json }; Returns: Json };
+      delete_library_entry: {
+        Args: { entry_id: string; entry_kind: string };
+        Returns: Json;
+      };
       delete_library_item: { Args: { item_id: string }; Returns: Json };
       delete_library_quote: {
         Args: { quote_id: string };
@@ -280,6 +292,7 @@ export type Database = {
         Args: { quote: Json; quote_id: string };
         Returns: Json;
       };
+      ensure_catalog_book: { Args: { book: Json }; Returns: string };
       get_library_entries: {
         Args: Record<PropertyKey, never>;
         Returns: Json[];
@@ -347,6 +360,13 @@ export type Database = {
       };
       save_collection_quote: {
         Args: { collection_id?: string; collection_name?: string; quote: Json };
+        Returns: {
+          library_entry: Json;
+          quote_record: Json;
+        }[];
+      };
+      save_quick_item: {
+        Args: { item: Json };
         Returns: {
           library_entry: Json;
           quote_record: Json;

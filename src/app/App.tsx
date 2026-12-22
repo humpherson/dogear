@@ -2,6 +2,8 @@ import { Wordmark } from '../components/layout/Wordmark';
 import { LibraryPage, BookPage, CollectionPage } from './pageLoaders';
 import { AuthPage } from '../pages/AuthPage';
 import { AddWordsPage } from '../pages/AddWordsPage';
+import { QuickAddPage } from '../pages/QuickAddPage';
+import { AddLibraryEntryPage } from '../pages/AddLibraryEntryPage';
 import { LoadingIndicator } from '../components/ui/LoadingIndicator';
 import { HashRouter, Navigate, Route, Routes, Link } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -97,6 +99,8 @@ export function App({ callbackError }: { callbackError?: string }) {
                   element={<CollectionPage />}
                 />
                 <Route path="words/new" element={<AddWordsPage />} />
+                <Route path="words/quick" element={<QuickAddPage />} />
+                <Route path="library/new" element={<AddLibraryEntryPage />} />
                 <Route path="quotes/new" element={<AddWordsPage />} />
                 <Route
                   path="settings"

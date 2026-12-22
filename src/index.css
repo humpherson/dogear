@@ -1,4 +1,236 @@
 @import 'tailwindcss';
+.quick-add-editor {
+  max-width: 760px;
+  margin-inline: 0;
+}
+.library-add-card {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 12px;
+  border: 1px dashed var(--border-strong);
+  border-radius: var(--radius-panel);
+  padding: 16px;
+  text-align: center;
+  color: var(--color-forest);
+  text-decoration: none;
+  background: var(--surface);
+}
+.library-add-card .book-stage {
+  display: grid;
+  place-items: center;
+  background: transparent;
+  padding: 0;
+}
+.library-add-card h2 {
+  margin: 0;
+  font-size: 1rem;
+  overflow-wrap: anywhere;
+}
+.library-add-card p {
+  margin: 0;
+  font-size: var(--type-support);
+}
+.button.secondary-link {
+  color: var(--color-forest);
+  background: transparent;
+}
+.button.secondary-link:hover {
+  background: var(--surface);
+}
+nav .quick-add svg {
+  display: block;
+  flex-shrink: 0;
+}
+.site-header nav {
+  flex-wrap: wrap;
+}
+.entry-delete {
+  min-height: 44px;
+}
+/* Photo tools load on demand; these overrides retain the app's theme. */
+.quote-text-input {
+  position: relative;
+}
+.quote-text-input textarea {
+  padding-bottom: 68px;
+}
+.quote-text-input .quote-text-camera {
+  position: absolute;
+  right: 12px;
+  bottom: 12px;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  background: var(--surface);
+  color: var(--color-forest);
+  border-color: var(--border-strong);
+}
+.quote-text-input .quote-text-camera:hover {
+  background: var(--color-paper);
+}
+.image-text-dialog {
+  position: fixed;
+  inset: 0;
+  margin: auto;
+  height: fit-content;
+  color: var(--color-ink);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-panel);
+  padding: 0;
+  width: min(760px, calc(100% - 32px));
+  max-width: 100%;
+  max-height: 94dvh;
+  overflow: hidden;
+}
+.image-text-dialog[open] {
+  display: flex;
+  flex-direction: column;
+}
+.image-text-dialog::backdrop {
+  background: rgb(20 35 30 / 65%);
+}
+.image-text-heading {
+  padding: 16px 20px 8px;
+  flex-shrink: 0;
+}
+.image-text-heading h2 {
+  margin: 0;
+  font-size: 1.2rem;
+}
+.image-text-heading p {
+  margin: 4px 0;
+}
+.image-text-body {
+  padding: 0 20px 16px;
+  overflow: auto;
+  min-height: 0;
+  overscroll-behavior: contain;
+}
+.image-text-tools,
+.image-text-footer {
+  width: 100%;
+  max-width: none;
+  margin: 0;
+  align-self: stretch;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.image-text-tools > button,
+.image-text-file,
+.image-text-footer > button {
+  min-height: 44px;
+  min-width: 44px;
+  padding: 9px 12px;
+}
+.image-text-file {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid var(--color-forest);
+  border-radius: var(--radius-control);
+  color: var(--color-forest);
+  font-size: 0.9rem;
+  font-weight: 600;
+  cursor: pointer;
+  overflow: hidden;
+}
+.image-text-file:focus-within {
+  outline: 3px solid #8e632d;
+  outline-offset: 3px;
+}
+.image-text-file input {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+.image-text-file:has(input:disabled) {
+  opacity: 0.65;
+}
+.image-text-crop {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 26px;
+  margin-top: 8px;
+  background: var(--color-paper);
+  border-radius: var(--radius-control);
+}
+.image-text-crop .ReactCrop {
+  --rc-drag-handle-size: 44px;
+  --rc-drag-handle-mobile-size: 44px;
+  --rc-focus-color: var(--color-gold);
+  max-height: max(100px, calc(85dvh - 300px));
+  flex-shrink: 1;
+}
+.image-text-crop .ReactCrop img {
+  width: auto;
+  height: auto;
+  max-height: max(100px, calc(85dvh - 300px));
+  object-fit: contain;
+}
+.image-text-crop .ReactCrop .ReactCrop__drag-handle {
+  border: 0;
+  border-radius: 0;
+  padding: 0;
+  background: transparent;
+  display: block;
+}
+.image-text-crop .ReactCrop__drag-handle::after {
+  content: '';
+  position: absolute;
+  inset: 15px;
+  background: var(--color-forest);
+  border: 2px solid white;
+  border-radius: 3px;
+}
+.image-text-crop .ReactCrop__drag-handle:focus-visible {
+  outline: 3px solid var(--color-gold);
+}
+.image-text-crop .ReactCrop__drag-bar {
+  display: block;
+}
+.image-text-status p {
+  margin: 8px 0;
+}
+.image-text-status .spinner {
+  vertical-align: middle;
+}
+.image-text-footer {
+  flex-shrink: 0;
+  justify-content: flex-end;
+  padding: 12px 20px max(12px, env(safe-area-inset-bottom));
+  border-top: 1px solid var(--border);
+  background: var(--surface);
+}
+@media (max-width: 600px) {
+  .image-text-dialog {
+    width: 100%;
+    height: 100dvh;
+    max-height: 100dvh;
+    margin: 0;
+    border: 0;
+    border-radius: 0;
+    padding-top: env(safe-area-inset-top);
+  }
+  .image-text-body {
+    flex: 1;
+    padding-inline: 12px;
+  }
+  .image-text-heading,
+  .image-text-footer {
+    padding-inline: 12px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .image-text-crop .ReactCrop__crop-selection {
+    animation: none;
+  }
+}
 @theme {
   --color-forest: #203b35;
   --color-paper: #f5f0e6;
@@ -1304,9 +1536,9 @@ nav .nav-sign-out,
   min-width: 44px;
 }
 .quote-meta .quote-delete {
-  margin-left: 12px;
   padding-left: 12px;
   border-left: 1px solid var(--border);
+  border-radius: 0;
 }
 .collection-customise {
   margin: 16px 0;
@@ -1415,7 +1647,6 @@ nav .nav-sign-out,
     width: 100%;
   }
   .quote-meta .quote-delete {
-    margin-left: 0;
     padding-left: 8px;
   }
   .managed-dialog h2 {

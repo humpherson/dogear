@@ -62,10 +62,11 @@ it('renaming updates cached titles without changing quote credits or another acc
   ]);
   expect(client.getQueryData(libraryKey('other'))).toEqual([]);
 });
-it('moving the last quote removes its source and seeds the destination from confirmed results', async () => {
+it('moving the last quote retains its empty source and seeds the destination from confirmed results', async () => {
   const client = new QueryClient();
   const destination = { ...entry, id: 'd', name: 'New place' };
   const moved = { ...quote, collection_id: 'd' };
+  const empty = { ...entry, quotes: [{ count: 0 }] };
   client.setQueryData(libraryKey('reader'), [entry]);
   client.setQueryData(collectionKey('reader', 'c'), entry);
   client.setQueryData(quotesKey('reader', 'c', 'collection'), [quote]);
@@ -74,15 +75,18 @@ it('moving the last quote removes its source and seeds the destination from conf
     source_kind: 'collection',
     source_id: 'c',
     source_remaining_count: 0,
-    source_entry: null,
+    source_entry: empty,
     destination_entry: destination,
   });
-  expect(client.getQueryData(libraryKey('reader'))).toEqual([destination]);
+  expect(client.getQueryData(libraryKey('reader'))).toEqual([
+    destination,
+    empty,
+  ]);
   expect(client.getQueryData(quotesKey('reader', 'c', 'collection'))).toEqual(
     [],
   );
   expect(client.getQueryData(quotesKey('reader', 'd', 'collection'))).toEqual([
     moved,
   ]);
-  expect(client.getQueryData(collectionKey('reader', 'c'))).toBeNull();
+  expect(client.getQueryData(collectionKey('reader', 'c'))).toEqual(empty);
 });

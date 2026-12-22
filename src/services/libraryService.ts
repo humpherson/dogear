@@ -4,7 +4,40 @@ import type {
   LibraryEntry,
   CollectionEntry,
   Quote,
+  BookSearchResult,
+  CollectionDraft,
+  FullLibraryEntry,
+  EntryKind,
 } from '../types';
+export async function addLibraryBook(
+  book: BookSearchResult,
+): Promise<FullLibraryEntry> {
+  const { data, error } = await db().rpc('add_library_book', { book });
+  if (error) throw error;
+  if (!data) throw new Error('The book could not be added.');
+  return data as unknown as FullLibraryEntry;
+}
+export async function addLibraryCollection(
+  collection: CollectionDraft,
+): Promise<FullLibraryEntry> {
+  const { name, ...appearance } = collection;
+  const { data, error } = await db().rpc('add_library_collection', {
+    collection_name: name,
+    appearance,
+  });
+  if (error) throw error;
+  if (!data) throw new Error('The collection could not be added.');
+  return data as unknown as FullLibraryEntry;
+}
+export async function deleteLibraryEntry(kind: EntryKind, id: string) {
+  const { data, error } = await db().rpc('delete_library_entry', {
+    entry_kind: kind,
+    entry_id: id,
+  });
+  if (error) throw error;
+  if (!data) throw new Error('The entry could not be deleted.');
+  return data;
+}
 export async function getLibrary(
   signal?: AbortSignal,
 ): Promise<LibraryEntry[]> {

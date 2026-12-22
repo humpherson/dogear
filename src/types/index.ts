@@ -122,6 +122,7 @@ export type CollectionAppearance = {
 };
 export type CollectionDraft = CollectionAppearance & { name: string };
 export type CollectionEntry = CollectionAppearance & {
+  is_quick_add?: boolean;
   kind: 'collection';
   id: string;
   user_id: string;

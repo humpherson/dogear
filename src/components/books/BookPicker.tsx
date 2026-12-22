@@ -179,8 +179,8 @@ export function BookPicker({
               >
                 <p className="muted">
                   Keep original thoughts, lyrics, quotes and definitions from
-                  anywhere. Your collection appears when you save its first
-                  quote.
+                  anywhere. Save the first item here, or use Add book or
+                  collection in your library to create an empty collection.
                 </p>
                 <label htmlFor={`${id}-collection`}>Collection name</label>
                 <input

@@ -2,30 +2,94 @@
 
 Keep the words that stay with you. A personal, responsive book quotation library built with React, TypeScript, Vite, and Supabase. The frontend deploys as static files to GitHub Pages; it needs no application server.
 
-## Local setup
+## Running locally
 
-Prerequisites: Node 22 LTS (see `.nvmrc`), npm, Docker Desktop running, and enough disk space for the local Supabase containers. The Supabase CLI is a pinned project dependency. Initial container downloads can take several minutes.
+### Start an existing checkout
+
+Use this when the project has already been set up, including after stopping the Docker stack. Start **Docker Desktop** and wait until its engine is running, then run:
 
 ```sh
+cd /Users/dan/dogear
+nvm use
+npm run db:start
+npx supabase migration up --local
+npm run dev -- --port 5173 --strictPort
+```
+
+Open **http://127.0.0.1:5173/**. Leave this terminal running; Vite reloads the page as source files change. `db:start` starts the local Supabase Docker stack and restores its saved data. The migration command applies any pending local schema changes without resetting existing accounts, books, collections, quotes or definitions. If none are pending, it has nothing to apply.
+
+If this is a new checkout, dependencies are missing or `.env.local` has not been configured, complete the first-time setup below first. After pulling dependency changes, run `npm ci` before starting Vite.
+
+### First-time setup
+
+Prerequisites: Node/npm using the version pinned in `.nvmrc` (currently 22.22.2), [nvm](https://github.com/nvm-sh/nvm) if using the commands below, and **Docker Desktop running**. The Supabase CLI is a pinned project dependency; no global installation is required. Initial container downloads can take several minutes and require sufficient disk space.
+
+From the repository root (`/Users/dan/dogear` on this machine; adjust the path for another checkout):
+
+```sh
+cd /Users/dan/dogear
+nvm install
 nvm use
 npm ci
 npm run db:start
-npm run db:reset
-cp .env.example .env.local
+npx supabase migration up --local
+```
+
+Create `.env.local` from `.env.example` **only if `.env.local` does not already exist**. Keep existing local configuration when resuming development:
+
+```sh
+test -f .env.local || cp .env.example .env.local
 npx supabase status
 ```
 
-Set `VITE_SUPABASE_URL` to the local API URL (normally `http://127.0.0.1:54321`) and `VITE_SUPABASE_PUBLISHABLE_KEY` to the publishable key or legacy **anon** key shown by `supabase status`. Keep `VITE_BASE_PATH=/`. Never copy the secret/service-role key to a `VITE_*` variable. All `VITE_*` values are public in the browser.
+Edit `.env.local` to use the **local** API URL and public publishable key (or legacy **anon** key) reported by `supabase status`:
 
-```sh
-npm run dev
+```dotenv
+VITE_SUPABASE_URL=http://127.0.0.1:54321
+VITE_SUPABASE_PUBLISHABLE_KEY=YOUR_LOCAL_PUBLISHABLE_OR_ANON_KEY
+VITE_BASE_PATH=/
 ```
 
-Open the URL Vite prints (normally `http://127.0.0.1:5173`). Without configuration, development shows setup instructions; a production build fails with an actionable error. Restart Vite after changing `.env.local`.
+Replace the placeholder with the actual public key. Do not use the secret/service-role key: all `VITE_*` values are public in the browser. `.env.local` is ignored by Git. Keep the URL and key paired to the same local stack; hosted accounts and data are separate from local accounts and data. Open Library book discovery and Free Dictionary API lookup need no API keys. The retained Google Books key is optional and is not needed to run the app.
 
-Sign up using an invented email such as `reader@example.test`. Local confirmation and recovery emails are captured in Mailpit at `http://127.0.0.1:54324`; they are not delivered externally. Follow the link there to confirm your account. Local email confirmation is enabled, and passwords require at least eight characters. Studio is available at `http://127.0.0.1:54323`.
+Start Vite:
 
-`npm run db:reset` recreates **local** data and reapplies migrations. Stop the local stack with `npx supabase stop`; do not use remote reset commands against a deployed project.
+```sh
+npm run dev -- --port 5173 --strictPort
+```
+
+Open **http://127.0.0.1:5173/**. Without valid configuration, development shows setup instructions; a production build fails with an actionable error. Restart Vite after changing `.env.local`.
+
+### Local services and signing in
+
+| Service         | Local URL              | Purpose                                     |
+| --------------- | ---------------------- | ------------------------------------------- |
+| App             | http://127.0.0.1:5173/ | Frontend development server                 |
+| Supabase API    | http://127.0.0.1:54321 | Local authentication and data API           |
+| Supabase Studio | http://127.0.0.1:54323 | Inspect local database records and users    |
+| Mailpit         | http://127.0.0.1:54324 | Read local confirmation and recovery emails |
+
+Sign up in the app using an invented email such as `reader@example.test` and a password of at least eight characters. Open Mailpit and follow the confirmation link, then sign in. Local emails are captured in Mailpit rather than delivered externally. Existing local accounts remain available after stopping and restarting the stack; production sign-in details work locally only if you separately created that local account.
+
+### Stop and restart
+
+Stop Vite with **Ctrl+C** in its terminal. To stop the project's Supabase containers while preserving local data, run from the repository root:
+
+```sh
+npx supabase stop
+```
+
+Restart using **Start an existing checkout** above. Docker and Vite are separate processes: stopping one does not stop the other.
+
+**Do not reset the database for normal startup.** `npm run db:reset` recreates the local database and reapplies migrations, deleting local accounts and saved content. Use it only when you intentionally want a clean local database. Do not run reset commands against a hosted project.
+
+### Troubleshooting
+
+- **Docker cannot connect / daemon not running:** open Docker Desktop, wait until it is ready, then retry `npm run db:start`. `docker ps` should be able to list containers.
+- **First startup is slow:** allow container downloads and Supabase health checks to finish before opening the app. Use `npx supabase status` to inspect the running stack.
+- **Port 5173 is already in use:** check `lsof -nP -iTCP:5173 -sTCP:LISTEN` and reuse or stop the existing dev server. The command above intentionally fails rather than silently choosing a different port; local authentication redirects are configured for 5173 (and test preview port 4173).
+- **Setup screen, authentication failure or failed database reads:** check `.env.local` against `npx supabase status`, ensure it points to the local stack, apply pending migrations with `npx supabase migration up --local`, and restart Vite after environment changes.
+- **Confirmation email not received:** look in local Mailpit, not your real email inbox. Use the account created in the local app.
 
 ## Commands and verification
 
@@ -42,24 +106,32 @@ Sign up using an invented email such as `reader@example.test`. Local confirmatio
 | `npm run format` / `npm run format:check` | Prettier                                                              |
 | `npm run db:types`                        | Regenerate database TypeScript types from the running local schema    |
 
-Install the browser once with `npx playwright install chromium` (`--with-deps` on Linux). Start and reset local Supabase before database/browser tests. Neither suite requires hosted credentials. Database tests refuse non-local URLs. Browser tests build with the local public key, exercise both desktop/mobile Chromium, capture local auth emails, and mock external book APIs for reproducibility. Test users are removed afterward. Failure traces may contain test session data; they stay in ignored local output and are not uploaded by CI.
+Install the browser once with `npx playwright install chromium` (`--with-deps` on Linux). Start local Supabase and apply pending migrations before database/browser tests; reset only if you intentionally want to discard local development data. Neither suite requires hosted credentials. Database tests refuse non-local URLs. Browser tests build with the local public key, exercise both desktop/mobile Chromium, capture local auth emails, and mock external book APIs for reproducibility. Test users are removed afterward. Failure traces may contain test session data; they stay in ignored local output and are not uploaded by CI.
 
 ## Product behavior and architecture
+
+### Extract words from a photo
+
+New and existing quotes and definitions offer a **camera icon** inside the bottom-right corner of the quotation/Meaning field, labelled **Extract text from image**. The field reserves space beneath its text for this button. Choose a photo or use the mobile camera, select a passage with the touch/keyboard crop controls, then extract English text. An empty quotation/Meaning field is filled directly; otherwise choose Replace, Append or Discard. Review and edit the recognised words before saving. Applying OCR to a definition clears previous dictionary lookup attribution.
+
+Photos stay in browser memory, are never uploaded or saved, and are discarded when the photo dialog closes. Only the reviewed text is persisted by the normal Save action. Cancellation, navigation and account changes terminate recognition. JPEG, PNG and WebP images up to 20 MiB and 32 megapixels are supported; export HEIC as JPEG first. Recognition favours clear printed English, and is not guaranteed for handwriting. PDFs are unsupported.
+
+`npm run dev` and `npm run build` prepare local OCR assets automatically from lockfile-pinned npm dependencies (`npm run ocr:assets` runs this separately). Generated `public/ocr/` files are ignored by Git but included in static builds. Tesseract's worker, WebAssembly cores and English model are served from the app's own base path, without a runtime CDN or remote OCR API. Recognition loads on demand; the English model is the smaller integer model for mobile memory/download efficiency. It needs an initial asset download, not an image upload, and does not promise offline support. No additional credentials or database migrations are required.
 
 - Loading feedback starts in the initial HTML, before JavaScript or authentication completes. Shared spinners label database reads, Open Library searches/descriptions, saves, deletes, and authentication actions. A small activity badge also covers background query refetches and mutations. Page navigation retains the app header/footer while its code loads; existing content stays visible during background reads. The book-search icon becomes a rotating spinner while a search is pending, with status text that remains visible after focus leaves the field. Indicators respect reduced motion and never imply completion before a request succeeds.
 - Quote, collection, move and filter fields explicitly disable browser autocomplete; non-authentication forms also opt out. Descriptive field names distinguish searches and quote metadata from account details. Sign-in keeps `username`/`current-password` hints, signup/recovery use email/new-password hints as appropriate, and the retained profile display-name field uses `nickname`. These are browser hints, not a guarantee against a browser or password-manager extension overriding them; verify saved-profile behaviour in the affected Chrome profile after deploying.
 
 - The sign-in, registration, and password-recovery screens are included in initial application code, so the header Sign in link opens without a separate page-code download.
 
-- Signed-in navigation offers Library, Add words, and Sign out. Every item-adding control uses “Add words” with a leading plus icon, including mobile navigation, empty/populated libraries and book/collection details. Settings is hidden for now; existing settings URLs redirect to the library. Successful sign-out returns to the sign-in screen from any page.
+- Signed-in navigation offers Library, Add words, Quick add, and Sign out. The organised creation controls use “Add words” with a leading plus icon, including mobile navigation, empty/populated libraries and book/collection details. Settings is hidden for now; existing settings URLs redirect to the library. Successful sign-out returns to the sign-in screen from any page.
 
 - The signed-out homepage immediately displays one of three owner-supplied static quotations, chosen randomly once per visit. It makes no quote database request. Notes, page references and account details remain private. Saved quotes and credits are owner-only after applying the endpoint retirement migration described below.
 
 - Add words is included in the initial application code so clicking it does not wait for an editor download. Library pages and the book picker share a 30-second, user-scoped cache to avoid redundant reads during navigation; confirmed quote mutations update it immediately.
 
 - The top-bar Add words page lets users choose an existing library book, filter saved books by title/author, or search Open Library for a new one. The choices sit in a single-open accordion: library selection opens by default when books are available; new-book search opens for an empty library. Choosing a saved book uses stored metadata and does not call Open Library.
-- Signed-in libraries show the library heading and Add words button first, followed by a full-width personal quote/definition hero, then the book/collection grid. Refresh selects another of that user’s quotes or definitions and avoids the current item when another is available. A single-quote library shows its quote with Refresh disabled; an empty library keeps its existing call to action. This owner-only RPC is separate from the static homepage entries and uses RLS plus `auth.uid()`.
-- The library contains each book once. Selecting a search result writes nothing; saving the first quote or definition atomically creates the library association.
+- Signed-in libraries show the library heading with Quick add and Add words first, followed by the book/collection grid, then a full-width personal quote/definition hero. Refresh selects another of that user’s quotes or definitions and avoids the current item when another is available. A single-quote library shows its quote with Refresh disabled; an empty library keeps its existing call to action. This owner-only RPC is separate from the static homepage entries and uses RLS plus `auth.uid()`.
+- The library contains each book once. Selecting a search result writes nothing; saving the first quote/definition or explicitly choosing Add book creates the library association. Empty entries remain until explicitly deleted.
 - Deleting the last saved item (quote or definition) removes the book from that user's library. Shared catalog metadata remains available and cannot be overwritten by later client submissions.
 - Book discovery supports Open Library work IDs and optionally Google Books volume IDs. Both providers can create catalogue entries and receive more quotes, with separate identities and caches. Manual entry, sharing, analytics, offline sync, and social features are deferred.
 - Quote text is limited to 10,000 characters; notes to 5,000; page/location references to 100. Client and database validation enforce these limits.
@@ -69,6 +141,8 @@ Install the browser once with `npx playwright install chromium` (`--with-deps` o
 - React renders descriptions and quotations as text. Open Library descriptions are normalized without raw HTML rendering. Cover failures use a placeholder.
 
 ## Navigation performance and mutation results
+
+Changing pages resets the viewport to the top, including browser Back/Forward navigation. Explicit editor focus and in-page selection scrolling remain available.
 
 Library lists fetch compact book summaries rather than descriptions and ISBNs. Full metadata loads from Supabase only when opening or selecting a saved book; legacy Google records are supported and no Open Library call is needed for saved selections. Book views show cached summaries immediately while full details and quotes load independently. Fresh full details are reused for 60 seconds; library summaries, quote lists, and the personal hero use a 30-second freshness window. Private keys include the user ID and identity changes still clear caches.
 
@@ -164,11 +238,11 @@ See `VERIFICATION.md` for the commands actually run, outcomes, and outstanding h
 
 ## Collections
 
-Choose **Create a collection** on Add words to keep words without a book. A collection is created atomically with its first quote or definition; merely choosing a name does not save anything. Existing collections appear alongside books in the library and saved-entry picker. Names are private, trimmed, limited to 120 characters and unique per user without regard to case. Rename them from their detail page.
+Choose **Create a collection** on Add words to keep words without a book. On Add words, a collection is created atomically with its first quote or definition; merely choosing a name does not save anything. The library’s Add book or collection card also lets you explicitly create an empty collection. Existing collections appear alongside books in the library and saved-entry picker. Names are private, trimmed, limited to 120 characters and unique per user without regard to case. Rename them from their detail page.
 
 Collection quotes have optional **Author or speaker** and **Source** credits. Leaving these blank does not infer the user's identity. The homepage uses static editorial entries. Saved quote text, credits, collection names, notes, references and account details remain owner-only after the endpoint retirement migration. The private hero uses `book_title` as the legacy field name for a custom source.
 
-Use **Move** on a quote to select an existing book or collection, or create a collection. Review/edit the credits before confirming. Moves preserve quote identity, creation date, text, note and reference. Original book attribution is retained even when moving into another book. Changing the source clears its publication year. Moving or deleting the final quote removes the empty library entry; immutable book catalogue records remain.
+Use **Move** on a quote to select an existing book or collection, or create a collection. Review/edit the credits before confirming. Moves preserve quote identity, creation date, text, note and reference. Original book attribution is retained even when moving into another book. Changing the source clears its publication year. Moving or deleting the final item retains the empty library entry. Use Delete book or Delete collection to remove an entry and its saved words after confirmation; shared catalogue records remain.
 
 Apply `supabase/migrations/202610240007_collections.sql` before deploying this frontend. For hosted Supabase, review pending changes with `npx supabase db push --dry-run`, then apply with `npx supabase db push`. Local development uses `npx supabase migration up --local`; no reset is required. `npm run test:db` includes book compatibility, collection ownership, concurrency, credit preservation and denial of access to the retired public projection.
 
@@ -249,3 +323,13 @@ Book and collection pages mix both item types newest first, with **All / Quotes 
 The editor's canonical route is `/#/words/new`; `/#/quotes/new` remains a compatible alias. The physical `quotes` table and established RPC names remain for compatibility, with additive `item_type`, `term` and `lookup_attribution` fields. Older quote clients continue to work. Private data remains owner-only behind authentication, RLS and validated RPCs.
 
 **Before deploying this frontend**, apply `supabase/migrations/202610260001_definitions.sql` to the intended hosted Supabase project (after earlier pending migrations). Inspect `npx supabase migration list` and `npx supabase db push --dry-run`, then apply with `npx supabase db push`. This implementation applied the migration locally only; no hosted database was changed. Local updates use `npx supabase migration up --local` without a reset, followed by `npm run db:types`.
+
+## Quick add and independent library entries
+
+**Quick add** in navigation and the library heading opens `/words/quick` immediately, without selecting a parent or loading the library first. Choose Quote or Definition, type or use the camera/OCR button, then **Save**. A private collection initially named **Unsorted** is created on the first successful quick save. An existing owned collection with that name is reused. You can rename it; future quick saves keep using its ID. Successful saves open that collection for review and organisation with the existing Move action. Failed saves retain the draft. Drafts and photos stay in memory and clear on exit/account change.
+
+The first card in the signed-in library grid is **Add book or collection** (`/library/new`). Search and select a book, then explicitly choose **Add book**, or name a collection and choose **Add collection**. No placeholder quotation is created. Repeated additions reuse the owned entry without changing existing catalogue metadata or collection appearance. The public homepage is unchanged.
+
+All books and collections, including existing entries, now remain when their last quote/definition is moved or deleted. Empty entries show zero words and remain available as Move destinations. **Delete book** / **Delete collection** on detail pages requires explicit confirmation that the entry and all its saved items will be permanently deleted. Deleting a book never removes shared catalogue metadata or another user’s library. Deleting the Quick add destination is permitted; the next quick save creates/reuses Unsorted again. Libraries with only empty entries omit the quotation hero.
+
+Before deploying this frontend, apply `supabase/migrations/202612220001_quick_add_library_entries.sql` to the intended hosted Supabase project. Review with `npx supabase db push --dry-run`, then apply with `npx supabase db push`. Local development uses `npx supabase migration up --local` without resetting data, then `npm run db:types`. This change applies locally only; no hosted database has been modified. Deploy the matching frontend after migration because older clients still assume last-item removal navigates away. `npm run test:db` includes Quick add, empty creation, ownership, immutable catalogue, explicit deletion and concurrency checks.

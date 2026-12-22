@@ -1,3 +1,4 @@
+import { DeleteLibraryEntry } from '../components/library/DeleteLibraryEntry';
 import {
   ItemFilters,
   matchesItem,
@@ -7,7 +8,7 @@ import { Plus } from 'lucide-react';
 import { LoadingIndicator } from '../components/ui/LoadingIndicator';
 import { useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Link, useNavigate, useParams } from 'react-router-dom';
+import { Link, useParams } from 'react-router-dom';
 import { useAuth } from '../features/auth/AuthProvider';
 import {
   bookQueryOptions,
@@ -19,8 +20,7 @@ import { QuoteCard } from '../components/quotes/QuoteCard';
 import { message } from '../lib/validation';
 export function BookPage() {
   const { userBookId = '' } = useParams(),
-    { session } = useAuth(),
-    navigate = useNavigate();
+    { session } = useAuth();
   const client = useQueryClient();
   const [filter, setFilter] = useState('');
   const [typeFilter, setTypeFilter] = useState<ItemFilter>('all');
@@ -56,6 +56,7 @@ export function BookPage() {
         ← Your library
       </Link>
       <BookDetails book={entry.books} saved />
+      <DeleteLibraryEntry entry={entry} />
       {book.isPending && (
         <LoadingIndicator>Loading book details…</LoadingIndicator>
       )}
@@ -106,17 +107,14 @@ export function BookPage() {
       )}
       {visible?.length ? (
         visible.map((quote) => (
-          <QuoteCard
-            key={quote.id}
-            quote={quote}
-            book={entry.books}
-            onDeleted={(remaining) => {
-              if (remaining === 0) navigate('/library', { replace: true });
-            }}
-          />
+          <QuoteCard key={quote.id} quote={quote} book={entry.books} />
         ))
       ) : quotes.isSuccess ? (
-        <p>No words match your filter.</p>
+        <p>
+          {quotes.data?.length
+            ? 'No words match your filter.'
+            : 'No words here yet. Use Add words to keep your first quote or definition.'}
+        </p>
       ) : null}
     </>
   );

@@ -186,6 +186,85 @@ test('landing, private-route refresh, callback errors, and accessibility', async
   await expect(page.getByRole('alert')).toContainText('Expired link');
   await expect(page).toHaveURL(/#\/auth\/callback$/);
 });
+test('resets scroll for page changes and browser back/forward navigation', async ({
+  page,
+}) => {
+  const email = await signup(page);
+  const owner = createClient<Database>(local.API_URL, local.ANON_KEY, {
+    auth: { persistSession: false },
+  });
+  expect(
+    (
+      await owner.auth.signInWithPassword({
+        email,
+        password: 'Reading-words-123',
+      })
+    ).error,
+  ).toBeNull();
+  const parents: string[] = [];
+  for (let i = 0; i < 2; i++) {
+    const source = `OL${Date.now()}${i}64W`;
+    fixtureSources.push(source);
+    const saved = await owner.rpc('save_quote_with_book_result', {
+      book: {
+        source: 'open_library',
+        source_id: source,
+        title: `Scroll book ${i}`,
+        authors: ['A Writer'],
+      },
+      quote: {
+        text: Array.from(
+          { length: 60 },
+          (_, line) => `A line to keep, number ${line}.`,
+        ).join('\n'),
+      },
+    });
+    expect(saved.error).toBeNull();
+    parents.push((saved.data![0].library_entry as { id: string }).id);
+  }
+  await page.goto(`#/books/${parents[0]}`);
+  await page.reload();
+  await expect(
+    page.getByRole('heading', { name: 'Scroll book 0', exact: true }),
+  ).toBeVisible();
+  const scrollDown = async () => {
+    await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+    await expect
+      .poll(() => page.evaluate(() => window.scrollY))
+      .toBeGreaterThan(100);
+  };
+  const atTop = async () =>
+    expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0);
+  await scrollDown();
+  // DOM activation avoids Playwright scrolling the header into view before the
+  // click, which would conceal the navigation bug this regression exercises.
+  await page
+    .getByRole('navigation')
+    .getByRole('link', { name: 'Library', exact: true })
+    .evaluate((link) => (link as HTMLElement).click());
+  await expect(
+    page.getByRole('heading', { name: 'Your library.' }),
+  ).toBeVisible();
+  await atTop();
+  await scrollDown();
+  await page
+    .locator('.book-card')
+    .filter({ hasText: 'Scroll book 1' })
+    .evaluate((link) => (link as HTMLElement).click());
+  await expect(
+    page.getByRole('heading', { name: 'Scroll book 1', exact: true }),
+  ).toBeVisible();
+  await atTop();
+  await scrollDown();
+  await page.goBack();
+  await expect(page).toHaveURL(/#\/library$/);
+  await atTop();
+  await scrollDown();
+  await page.goForward();
+  await expect(page).toHaveURL(new RegExp(`#/books/${parents[1]}$`));
+  await atTop();
+});
+
 test('cached navigation, compact reads, intent prefetch and confirmed mutations work during slow reads', async ({
   page,
 }) => {
@@ -344,10 +423,10 @@ test('cached navigation, compact reads, intent prefetch and confirmed mutations 
     await page
       .getByRole('button', { name: 'Delete quote', exact: true })
       .click();
-    await expect(
-      page.getByText('Your first dog-eared is waiting.'),
-    ).toBeVisible();
-    await expect(page.locator('.book-card')).toHaveCount(0);
+    await expect(page.getByText(/No words here yet/)).toBeVisible();
+    await page.getByRole('link', { name: 'Library', exact: true }).click();
+    await expect(page.locator('.book-card')).toHaveCount(1);
+    await expect(page.locator('.book-card')).toContainText('0 words kept');
   } finally {
     releaseLibrary();
     releaseHero();
@@ -693,8 +772,8 @@ test('real signup, quote lifecycle, refresh and navigation logout', async ({
     headingBounds!.y + headingBounds!.height,
   );
   const gridBounds = await page.locator('.library-grid').boundingBox();
-  expect(gridBounds!.y).toBeGreaterThanOrEqual(
-    heroBounds!.y + heroBounds!.height,
+  expect(heroBounds!.y).toBeGreaterThanOrEqual(
+    gridBounds!.y + gridBounds!.height,
   );
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(
     page.viewportSize()!.width,
@@ -722,9 +801,9 @@ test('real signup, quote lifecycle, refresh and navigation logout', async ({
   ).toBeVisible();
   await page.getByRole('button', { name: 'Delete', exact: true }).click();
   await page.getByRole('button', { name: 'Delete quote', exact: true }).click();
-  await expect(
-    page.getByText('Your first dog-eared is waiting.'),
-  ).toBeVisible();
+  await expect(page.getByText(/No words here yet/)).toBeVisible();
+  await page.getByRole('link', { name: 'Library', exact: true }).click();
+  await expect(page.locator('.book-card')).toContainText('0 words kept');
   await expect(page.locator('.library-quote-hero')).toHaveCount(0);
   await expect(
     page.getByRole('link', { name: 'Settings', exact: true }),
@@ -1052,9 +1131,12 @@ test('creates, reuses, renames and moves personal collections without book searc
     .getByRole('link', { name: 'Library', exact: true })
     .first()
     .click();
-  await expect(page.locator('.book-card')).toHaveCount(1);
-  await expect(page.locator('.book-card')).toContainText('Little observations');
-  await page.locator('.book-card').click();
+  await expect(page.locator('.book-card')).toHaveCount(2);
+  const observations = page
+    .locator('.book-card')
+    .filter({ hasText: 'Little observations' });
+  await expect(observations).toContainText('Little observations');
+  await observations.click();
   await page.getByRole('button', { name: 'Edit collection' }).click();
   dialog = page.getByRole('alertdialog');
   const longName =
@@ -1178,8 +1260,10 @@ test('moving between books and collections retains original attribution and quot
     .getByRole('link', { name: 'Library', exact: true })
     .first()
     .click();
-  await expect(page.locator('.book-card')).toHaveCount(1);
-  await expect(page.locator('.book-card')).toContainText('Another book');
+  await expect(page.locator('.book-card')).toHaveCount(3);
+  await expect(
+    page.locator('.book-card').filter({ hasText: 'Another book' }),
+  ).toContainText('Another book');
 });
 
 // Retained for a future Google discovery trial; production UI currently exposes only Open Library.

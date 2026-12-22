@@ -95,10 +95,49 @@ function updateEntry(
           )),
   );
 }
+export async function cacheCreatedEntry(
+  client: QueryClient,
+  userId: string,
+  entry: FullLibraryEntry,
+  isActive: () => boolean = () => true,
+) {
+  if (entry.user_id !== userId) throw new Error('Entry ownership mismatch.');
+  const kind = isCollection(entry) ? 'collection' : 'book';
+  await cancelReads(client, userId, entry.id, kind);
+  if (!isActive()) return;
+  updateEntry(client, userId, kind, entry.id, entry);
+  if (entry.quotes[0]?.count === 0)
+    client.setQueryData(quotesKey(userId, entry.id, kind), []);
+  void client
+    .invalidateQueries({ queryKey: libraryKey(userId), exact: true })
+    .catch(() => undefined);
+}
+export async function cacheDeletedEntry(
+  client: QueryClient,
+  userId: string,
+  kind: EntryKind,
+  id: string,
+  isActive: () => boolean = () => true,
+) {
+  await cancelReads(client, userId, id, kind);
+  if (!isActive()) return;
+  updateEntry(client, userId, kind, id, null);
+  client.removeQueries({ queryKey: quotesKey(userId, id, kind), exact: true });
+  const hero = client.getQueryData<LibraryQuote | null>(heroKey(userId));
+  if (hero?.entry_kind === kind && hero.user_book_id === id)
+    client.setQueryData(heroKey(userId), null);
+  void client
+    .invalidateQueries({ queryKey: heroKey(userId), exact: true })
+    .catch(() => undefined);
+  void client
+    .invalidateQueries({ queryKey: libraryKey(userId), exact: true })
+    .catch(() => undefined);
+}
 export async function cacheSavedQuote(
   client: QueryClient,
   userId: string,
   result: SavedQuote | CollectionSavedQuote,
+  isActive: () => boolean = () => true,
 ) {
   const entry = result.library_entry,
     quote = result.quote_record,
@@ -106,6 +145,7 @@ export async function cacheSavedQuote(
   if (entry.user_id !== userId || quote.user_id !== userId)
     throw new Error('Unexpected quote owner.');
   await cancelReads(client, userId, entry.id, kind);
+  if (!isActive()) return;
   updateEntry(client, userId, kind, entry.id, entry);
   client.setQueryData<Quote[]>(quotesKey(userId, entry.id, kind), (old) =>
     old
@@ -200,16 +240,12 @@ export async function cacheDeletedQuote(
   );
   if ('library_entry' in result)
     updateEntry(client, userId, kind, id, result.library_entry ?? null);
-  else if (old || result.remaining_count === 0)
-    updateEntry(
-      client,
-      userId,
-      kind,
-      id,
-      result.remaining_count === 0
-        ? null
-        : { ...old!, quotes: [{ count: result.remaining_count }] },
-    );
+  else if (old)
+    updateEntry(client, userId, kind, id, {
+      ...old,
+      item_counts: undefined,
+      quotes: [{ count: result.remaining_count }],
+    });
   else
     client.setQueryData<LibraryEntry[]>(libraryKey(userId), (entries) =>
       entries?.map((entry) =>

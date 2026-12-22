@@ -1,3 +1,4 @@
+import { DeleteLibraryEntry } from '../components/library/DeleteLibraryEntry';
 import {
   ItemFilters,
   matchesItem,
@@ -8,7 +9,7 @@ import { protectCollectionChooserEscape } from '../components/collections/collec
 import { useState } from 'react';
 import * as Dialog from '@radix-ui/react-alert-dialog';
 import { useQuery, useQueryClient, useMutation } from '@tanstack/react-query';
-import { Link, useNavigate, useParams } from 'react-router-dom';
+import { Link, useParams } from 'react-router-dom';
 import { useAuth } from '../features/auth/AuthProvider';
 import {
   collectionQueryOptions,
@@ -29,8 +30,7 @@ import { LoadingIndicator, Spinner } from '../components/ui/LoadingIndicator';
 export function CollectionPage() {
   const { collectionId = '' } = useParams(),
     { session } = useAuth(),
-    client = useQueryClient(),
-    navigate = useNavigate();
+    client = useQueryClient();
   const collection = useQuery(
       collectionQueryOptions(session?.user.id, collectionId),
     ),
@@ -88,92 +88,95 @@ export function CollectionPage() {
         {...entry}
         primary
         actions={
-          <Dialog.Root
-            open={renaming}
-            onOpenChange={(open) => {
-              if (!rename.isPending) {
-                setRenaming(open);
-                if (open) {
-                  setName(entry.name);
-                  setAppearance({
-                    icon: entry.icon,
-                    background_colour: entry.background_colour,
-                    text_colour: entry.text_colour,
-                    icon_colour: entry.icon_colour,
-                    border_colour: entry.border_colour,
-                  });
-                  rename.reset();
+          <>
+            <Dialog.Root
+              open={renaming}
+              onOpenChange={(open) => {
+                if (!rename.isPending) {
+                  setRenaming(open);
+                  if (open) {
+                    setName(entry.name);
+                    setAppearance({
+                      icon: entry.icon,
+                      background_colour: entry.background_colour,
+                      text_colour: entry.text_colour,
+                      icon_colour: entry.icon_colour,
+                      border_colour: entry.border_colour,
+                    });
+                    rename.reset();
+                  }
                 }
-              }
-            }}
-          >
-            <Dialog.Trigger asChild>
-              <button className="secondary">Edit collection</button>
-            </Dialog.Trigger>
-            <Dialog.Portal>
-              <Dialog.Overlay className="dialog-overlay" />
-              <Dialog.Content
-                className="dialog managed-dialog"
-                onEscapeKeyDown={protectCollectionChooserEscape}
-              >
-                <Dialog.Title>Edit collection</Dialog.Title>
-                <Dialog.Description>
-                  Your collection name stays private. Renaming it won’t change
-                  your saved words.
-                </Dialog.Description>
-                <form
-                  autoComplete="off"
-                  className="dialog-form"
-                  onSubmit={(event) => {
-                    event.preventDefault();
-                    rename.mutate();
-                  }}
+              }}
+            >
+              <Dialog.Trigger asChild>
+                <button className="secondary">Edit collection</button>
+              </Dialog.Trigger>
+              <Dialog.Portal>
+                <Dialog.Overlay className="dialog-overlay" />
+                <Dialog.Content
+                  className="dialog managed-dialog"
+                  onEscapeKeyDown={protectCollectionChooserEscape}
                 >
-                  <div className="dialog-scroll">
-                    <label htmlFor="rename-collection">Collection name</label>
-                    <input
-                      autoComplete="off"
-                      id="rename-collection"
-                      name="rename-collection-title"
-                      value={name}
-                      onChange={(event) => setName(event.target.value)}
-                      maxLength={120}
-                      disabled={rename.isPending}
-                    />
-                    <details className="collection-customise">
-                      <summary>Customise collection</summary>
-                      <CollectionAppearanceFields
-                        value={appearance}
-                        onChange={setAppearance}
+                  <Dialog.Title>Edit collection</Dialog.Title>
+                  <Dialog.Description>
+                    Your collection name stays private. Renaming it won’t change
+                    your saved words.
+                  </Dialog.Description>
+                  <form
+                    autoComplete="off"
+                    className="dialog-form"
+                    onSubmit={(event) => {
+                      event.preventDefault();
+                      rename.mutate();
+                    }}
+                  >
+                    <div className="dialog-scroll">
+                      <label htmlFor="rename-collection">Collection name</label>
+                      <input
+                        autoComplete="off"
+                        id="rename-collection"
+                        name="rename-collection-title"
+                        value={name}
+                        onChange={(event) => setName(event.target.value)}
+                        maxLength={120}
                         disabled={rename.isPending}
                       />
-                      <div className="collection-preview">
-                        <CollectionCover name={name} {...appearance} large />
-                      </div>
-                    </details>
-                    {rename.isError && (
-                      <p role="alert">{message(rename.error)}</p>
-                    )}
-                  </div>
-                  <div className="actions dialog-footer">
-                    <button type="submit" disabled={rename.isPending}>
-                      {rename.isPending && <Spinner />}
-                      {rename.isPending ? 'Saving…' : 'Save collection'}
-                    </button>
-                    <Dialog.Cancel asChild>
-                      <button
-                        type="button"
-                        className="secondary"
-                        disabled={rename.isPending}
-                      >
-                        Cancel
+                      <details className="collection-customise">
+                        <summary>Customise collection</summary>
+                        <CollectionAppearanceFields
+                          value={appearance}
+                          onChange={setAppearance}
+                          disabled={rename.isPending}
+                        />
+                        <div className="collection-preview">
+                          <CollectionCover name={name} {...appearance} large />
+                        </div>
+                      </details>
+                      {rename.isError && (
+                        <p role="alert">{message(rename.error)}</p>
+                      )}
+                    </div>
+                    <div className="actions dialog-footer">
+                      <button type="submit" disabled={rename.isPending}>
+                        {rename.isPending && <Spinner />}
+                        {rename.isPending ? 'Saving…' : 'Save collection'}
                       </button>
-                    </Dialog.Cancel>
-                  </div>
-                </form>
-              </Dialog.Content>
-            </Dialog.Portal>
-          </Dialog.Root>
+                      <Dialog.Cancel asChild>
+                        <button
+                          type="button"
+                          className="secondary"
+                          disabled={rename.isPending}
+                        >
+                          Cancel
+                        </button>
+                      </Dialog.Cancel>
+                    </div>
+                  </form>
+                </Dialog.Content>
+              </Dialog.Portal>
+            </Dialog.Root>
+            <DeleteLibraryEntry entry={entry} />
+          </>
         }
       />
       {collection.isError && (
@@ -221,17 +224,13 @@ export function CollectionPage() {
         </p>
       )}
       {visible?.length ? (
-        visible.map((quote) => (
-          <QuoteCard
-            key={quote.id}
-            quote={quote}
-            onDeleted={(remaining) => {
-              if (remaining === 0) navigate('/library', { replace: true });
-            }}
-          />
-        ))
+        visible.map((quote) => <QuoteCard key={quote.id} quote={quote} />)
       ) : quotes.isSuccess ? (
-        <p>No words match your filter.</p>
+        <p>
+          {quotes.data?.length
+            ? 'No words match your filter.'
+            : 'No words here yet. Use Add words to keep your first quote or definition.'}
+        </p>
       ) : null}
     </>
   );

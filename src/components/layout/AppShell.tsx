@@ -2,13 +2,13 @@ import { Wordmark } from './Wordmark';
 import { loadLibraryPage } from '../../app/pageLoaders';
 import { usePreloadPages } from '../../app/usePreloadPages';
 import { PageBoundary } from './PageBoundary';
-import { Suspense } from 'react';
+import { Suspense, useLayoutEffect } from 'react';
 import { LoadingIndicator, Spinner } from '../ui/LoadingIndicator';
 import { RequestActivity } from './RequestActivity';
 import { useMutation } from '@tanstack/react-query';
 import { signOut } from '../../services/authService';
 import { message } from '../../lib/validation';
-import { BookOpen, Plus, LogOut } from 'lucide-react';
+import { BookOpen, Plus, LogOut, Zap } from 'lucide-react';
 import {
   Link,
   NavLink,
@@ -20,6 +20,16 @@ import { useAuth } from '../../features/auth/AuthProvider';
 export function AppShell() {
   const { session } = useAuth();
   const location = useLocation();
+  useLayoutEffect(() => {
+    const previous = window.history.scrollRestoration;
+    window.history.scrollRestoration = 'manual';
+    return () => {
+      window.history.scrollRestoration = previous;
+    };
+  }, []);
+  useLayoutEffect(() => {
+    window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
+  }, [location.key, session?.user.id]);
   usePreloadPages(session?.user.id);
   const navigate = useNavigate();
   const logout = useMutation({
@@ -63,6 +73,10 @@ export function AppShell() {
               <NavLink className="add-quote" to="/words/new">
                 <Plus size={18} aria-hidden="true" />
                 Add words
+              </NavLink>
+              <NavLink className="quick-add" to="/words/quick">
+                <Zap size={18} aria-hidden="true" />
+                Quick add
               </NavLink>
               <button
                 type="button"

@@ -19,7 +19,7 @@ export function QuoteCard({
 }: {
   quote: Quote;
   book?: BookSummary | BookSearchResult;
-  onDeleted: (remainingCount: number) => void;
+  onDeleted?: (remainingCount: number) => void;
 }) {
   const definition = quote.item_type === 'definition';
   const label = definition ? 'definition' : 'quote';
@@ -40,7 +40,7 @@ export function QuoteCard({
     onSuccess: async (result) => {
       await cacheDeletedQuote(client, userId, quote.id, result);
       setConfirm(false);
-      onDeleted(result.remaining_count);
+      onDeleted?.(result.remaining_count);
     },
   });
   return (
@@ -121,8 +121,8 @@ export function QuoteCard({
                   <AlertDialog.Content className="dialog">
                     <AlertDialog.Title>Let this {label} go?</AlertDialog.Title>
                     <AlertDialog.Description>
-                      This cannot be undone. If this is your last item, its book
-                      or collection will also leave your library.
+                      Deleting this {label} cannot be undone. Its book or
+                      collection will stay in your library.
                     </AlertDialog.Description>
                     {remove.isError && (
                       <p role="alert">{message(remove.error)}</p>
