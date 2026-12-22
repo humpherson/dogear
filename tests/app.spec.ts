@@ -377,8 +377,13 @@ test('cached navigation, compact reads, intent prefetch and confirmed mutations 
     ).toBeVisible();
     await expect(page.getByText('Loading your words…')).toBeVisible();
     releaseDetails();
-    await page.getByText('About this book', { exact: true }).click();
-    await expect(page.getByText(metadata.description)).toBeVisible();
+    await expect(
+      page.getByText('About this book', { exact: true }),
+    ).toHaveCount(0);
+    await expect(page.getByText(metadata.description)).toHaveCount(0);
+    await expect(
+      page.getByRole('link', { name: 'View on Open Library' }),
+    ).toHaveCount(0);
     await expect(page.getByText('Loading your words…')).toBeVisible();
     releaseQuotes();
     await expect(
@@ -426,7 +431,7 @@ test('cached navigation, compact reads, intent prefetch and confirmed mutations 
     await expect(page.getByText(/No words here yet/)).toBeVisible();
     await page.getByRole('link', { name: 'Library', exact: true }).click();
     await expect(page.locator('.book-card')).toHaveCount(1);
-    await expect(page.locator('.book-card')).toContainText('0 words kept');
+    await expect(page.locator('.book-card')).toContainText('0 words');
   } finally {
     releaseLibrary();
     releaseHero();
@@ -752,7 +757,7 @@ test('real signup, quote lifecycle, refresh and navigation logout', async ({
   expect(externalRequests).toBe(0);
   page.off('request', countExternal);
   await page.getByRole('link', { name: 'Library', exact: true }).click();
-  await expect(page.getByText('2 quotes kept')).toBeVisible();
+  await expect(page.getByText('2 quotes')).toBeVisible();
   const hero = page.getByRole('region', {
     name: 'From your library',
   });
@@ -803,7 +808,7 @@ test('real signup, quote lifecycle, refresh and navigation logout', async ({
   await page.getByRole('button', { name: 'Delete quote', exact: true }).click();
   await expect(page.getByText(/No words here yet/)).toBeVisible();
   await page.getByRole('link', { name: 'Library', exact: true }).click();
-  await expect(page.locator('.book-card')).toContainText('0 words kept');
+  await expect(page.locator('.book-card')).toContainText('0 words');
   await expect(page.locator('.library-quote-hero')).toHaveCount(0);
   await expect(
     page.getByRole('link', { name: 'Settings', exact: true }),
@@ -964,7 +969,9 @@ test('creates, reuses, renames and moves personal collections without book searc
     .fill('A small observation worth keeping.');
   await page.locator('.quote-details > summary').click();
   await page.getByLabel('Author or speaker').fill('A friend');
-  await page.getByLabel('Source', { exact: false }).fill('A conversation');
+  await page
+    .getByLabel('Source (optional)', { exact: true })
+    .fill('A conversation');
   await page.getByLabel('Reference').fill('Yesterday');
   await page.getByLabel('A note to yourself').fill('A private reminder');
   await page.getByRole('button', { name: 'Keep this quote' }).click();
@@ -1059,11 +1066,17 @@ test('creates, reuses, renames and moves personal collections without book searc
   const first = page
     .locator('.quote-card')
     .filter({ hasText: 'A small observation worth keeping.' });
-  await first.getByRole('button', { name: 'Move', exact: true }).click();
-  dialog = page.getByRole('alertdialog');
+  await first.getByRole('link', { name: 'Move', exact: true }).click();
+  dialog = page.locator('main');
+  await dialog.getByRole('button', { name: 'Edit quote', exact: true }).click();
+  await dialog.locator('.quote-details > summary').click();
   await expect(dialog.getByLabel('Author or speaker')).toHaveValue('A friend');
-  await dialog.getByLabel('Destination').selectOption('new');
-  await dialog.getByLabel('New collection name').fill('Conversations');
+  await dialog
+    .getByRole('button', { name: 'Create a collection', exact: true })
+    .click();
+  await dialog
+    .getByLabel('Collection name', { exact: true })
+    .fill('Conversations');
   await dialog.getByText('Customise collection', { exact: true }).click();
   await dialog
     .getByRole('group', { name: 'Collection icon', exact: true })
@@ -1078,7 +1091,10 @@ test('creates, reuses, renames and moves personal collections without book searc
     path: `test-results/move-${page.viewportSize()!.width}.png`,
     fullPage: true,
   });
-  await dialog.getByRole('button', { name: 'Move quote', exact: true }).click();
+  await dialog.getByRole('button', { name: 'Use this collection' }).click();
+  await dialog
+    .getByRole('button', { name: 'Save and move', exact: true })
+    .click();
   await expect(
     page.getByRole('heading', { name: 'Conversations', exact: true }),
   ).toBeVisible();
@@ -1090,15 +1106,19 @@ test('creates, reuses, renames and moves personal collections without book searc
   await expect(page.locator('.quote-credit')).toContainText('A conversation');
   await page
     .locator('.quote-card')
-    .getByRole('button', { name: 'Move', exact: true })
+    .getByRole('link', { name: 'Move', exact: true })
     .click();
-  dialog = page.getByRole('alertdialog');
+  dialog = page.locator('main');
+  await dialog.getByRole('button', { name: 'Edit quote', exact: true }).click();
+  await dialog.locator('.quote-details > summary').click();
   await dialog
-    .getByLabel('Destination')
-    .selectOption({ label: 'Little observations — Collection' });
+    .getByRole('button', { name: /^Choose Little observations/ })
+    .click();
   await dialog.getByLabel('Author or speaker').fill('');
-  await dialog.getByLabel('Source', { exact: false }).fill('');
-  await dialog.getByRole('button', { name: 'Move quote', exact: true }).click();
+  await dialog.getByLabel('Source (optional)', { exact: true }).fill('');
+  await dialog
+    .getByRole('button', { name: 'Save and move', exact: true })
+    .click();
   await expect(page.locator('.quote-card')).toHaveCount(2);
   await expect(page.locator('.quote-credit')).toHaveCount(0);
   await page.reload();
@@ -1209,31 +1229,40 @@ test('moving between books and collections retains original attribution and quot
   await page.goto(`#/books/${association.id}`);
   await page
     .locator('.quote-card')
-    .getByRole('button', { name: 'Move', exact: true })
+    .getByRole('link', { name: 'Move', exact: true })
     .click();
-  let dialog = page.getByRole('alertdialog');
+  let dialog = page.locator('main');
+  await dialog.getByRole('button', { name: 'Edit quote', exact: true }).click();
+  await dialog.locator('.quote-details > summary').click();
   await expect(dialog.getByLabel('Author or speaker')).toHaveValue(
     'Original writer',
   );
-  await expect(dialog.getByLabel('Source', { exact: false })).toHaveValue(
-    'Original source',
-  );
-  await dialog.getByLabel('Destination').selectOption('new');
-  await dialog.getByLabel('New collection name').fill('Collected lines');
-  await dialog.getByRole('button', { name: 'Move quote', exact: true }).click();
+  await expect(
+    dialog.getByLabel('Source (optional)', { exact: true }),
+  ).toHaveValue('Original source');
+  await dialog
+    .getByRole('button', { name: 'Create a collection', exact: true })
+    .click();
+  await dialog
+    .getByLabel('Collection name', { exact: true })
+    .fill('Collected lines');
+  await dialog.getByRole('button', { name: 'Use this collection' }).click();
+  await dialog
+    .getByRole('button', { name: 'Save and move', exact: true })
+    .click();
   await expect(
     page.getByRole('heading', { name: 'Collected lines', exact: true }),
   ).toBeVisible();
   await expect(page.locator('.quote-credit')).toContainText('Original source');
   await page
     .locator('.quote-card')
-    .getByRole('button', { name: 'Move', exact: true })
+    .getByRole('link', { name: 'Move', exact: true })
     .click();
-  dialog = page.getByRole('alertdialog');
+  dialog = page.locator('main');
+  await dialog.getByRole('button', { name: /^Choose Another book/ }).click();
   await dialog
-    .getByLabel('Destination')
-    .selectOption({ label: 'Another book — Book' });
-  await dialog.getByRole('button', { name: 'Move quote', exact: true }).click();
+    .getByRole('button', { name: 'Save and move', exact: true })
+    .click();
   await expect(
     page.getByRole('heading', { name: 'Another book', exact: true }),
   ).toBeVisible();
@@ -1627,26 +1656,30 @@ test('collection layouts fit review viewports and preserve drafts and visible di
     });
   }
   await page.setViewportSize({ width: 320, height: 568 });
-  await page.getByRole('button', { name: 'Move', exact: true }).click();
-  const move = page.getByRole('alertdialog');
-  await move.getByLabel('Destination').selectOption('new');
-  await move.getByLabel('New collection name').fill('Another collection');
-  await move.getByText('Customise collection', { exact: true }).click();
-  await move.getByRole('button', { name: 'Collection icon: Layers' }).click();
-  await footerVisible();
+  await page.getByRole('link', { name: 'Move', exact: true }).click();
+  const move = page.locator('main');
+  await move
+    .getByRole('button', { name: 'Create a collection', exact: true })
+    .click();
+  await move
+    .getByLabel('Collection name', { exact: true })
+    .fill('Another collection');
+  await move.getByRole('button', { name: 'Use this collection' }).click();
+  await move.getByRole('button', { name: 'Edit quote', exact: true }).click();
+  if (
+    !(await move.getByLabel('Source (optional)', { exact: true }).isVisible())
+  )
+    await move.locator('.quote-details > summary').click();
   await move.getByLabel('Source (optional)', { exact: true }).focus();
-  const source = await move
-    .getByLabel('Source (optional)', { exact: true })
-    .boundingBox();
-  const scroll = await page.locator('.dialog-scroll').boundingBox();
-  expect(source!.y).toBeGreaterThanOrEqual(scroll!.y);
-  expect(source!.y + source!.height).toBeLessThanOrEqual(
-    scroll!.y + scroll!.height + 1,
-  );
-  await footerVisible();
+  const actions = await page.locator('.move-actions').boundingBox();
+  expect(actions!.y).toBeGreaterThanOrEqual(0);
+  expect(actions!.y + actions!.height).toBeLessThanOrEqual(568);
+  await noOverflow();
   await checkA11y(page);
   await move.getByRole('button', { name: 'Cancel', exact: true }).click();
-  await expect(move).not.toBeVisible();
+  await expect(
+    page.getByRole('heading', { name: 'Move this quote.' }),
+  ).toHaveCount(0);
 });
 
 test('direct account changes discard private editor state and retained collection history', async ({
@@ -1979,6 +2012,28 @@ test('design review layouts keep saved words prominent and long hero passages de
       })
     ).error,
   ).toBeNull();
+  const headerStyle = () =>
+    page.locator('.saved-entry').evaluate((header) => {
+      const cover = header.firstElementChild!.getBoundingClientRect();
+      const title = getComputedStyle(header.querySelector('h1')!);
+      const details = getComputedStyle(
+        header.querySelector('.entry-description')!,
+      );
+      const action = getComputedStyle(
+        header.querySelector('.entry-actions > button')!,
+      );
+      return {
+        width: cover.width,
+        height: cover.height,
+        titleSize: title.fontSize,
+        titleWeight: title.fontWeight,
+        detailsSize: details.fontSize,
+        detailsColour: details.color,
+        actionSize: action.fontSize,
+        actionWeight: action.fontWeight,
+        actionDecoration: action.textDecorationLine,
+      };
+    });
   const books: SavedQuote[] = [];
   for (const covered of [true, false]) {
     const source = `OL${Date.now()}${covered ? 31 : 32}W`;
@@ -2072,19 +2127,21 @@ test('design review layouts keep saved words prominent and long hero passages de
       await expect(quotesHeading).toBeVisible();
       if (viewport.width === 390)
         expect((await quotesHeading.boundingBox())!.y).toBeLessThan(650);
-      await expect(page.locator('.description')).not.toBeVisible();
-      await page.getByText('About this book', { exact: true }).click();
-      await expect(page.locator('.description')).toBeVisible();
-      expect(
-        Array.from(await page.locator('.description').innerText()).length,
-      ).toBeLessThanOrEqual(320);
-      const description = await page.locator('.description').evaluate((el) => ({
-        client: el.clientHeight,
-        scroll: el.scrollHeight,
-      }));
-      expect(description.scroll).toBeLessThanOrEqual(description.client + 1);
+      await expect(page.locator('.description')).toHaveCount(0);
+      await expect(
+        page.getByText('About this book', { exact: true }),
+      ).toHaveCount(0);
+      await expect(
+        page.getByRole('link', { name: 'View on Open Library' }),
+      ).toHaveCount(0);
+      await expect(
+        page
+          .locator('.entry-identity .entry-actions')
+          .getByRole('button', { name: 'Delete book', exact: true }),
+      ).toBeVisible();
       await checkWidth();
     }
+    const bookHeaderStyle = await headerStyle();
     await page.goto(`#/collections/${collection.data[0].library_entry.id}`);
     await expect(
       page.getByRole('heading', { level: 1, name: 'Lines from Anywhere' }),
@@ -2094,28 +2151,26 @@ test('design review layouts keep saved words prominent and long hero passages de
         .locator('.entry-actions')
         .getByRole('button', { name: 'Edit collection' }),
     ).toBeVisible();
+    await expect(
+      page
+        .locator('.entry-identity .entry-actions')
+        .getByRole('button', { name: 'Delete collection', exact: true }),
+    ).toBeVisible();
+    expect(await headerStyle()).toEqual(bookHeaderStyle);
     await page
       .locator('.page-heading')
       .getByRole('link', { name: 'Add words', exact: true })
       .click();
     await expect(page.getByLabel('The words you want to keep')).toBeVisible();
     await expect(page.getByLabel('Author or speaker')).not.toBeVisible();
-    await page
-      .getByText('Add attribution and details', { exact: false })
-      .click();
+    await page.getByText('Advanced', { exact: false }).click();
     await page.getByLabel('Author or speaker').fill('Draft attribution');
-    await page
-      .getByText('Add attribution and details', { exact: false })
-      .click();
-    await page
-      .getByText('Add attribution and details', { exact: false })
-      .click();
+    await page.getByText('Advanced', { exact: false }).click();
+    await page.getByText('Advanced', { exact: false }).click();
     await expect(page.getByLabel('Author or speaker')).toHaveValue(
       'Draft attribution',
     );
-    await page
-      .getByText('Add attribution and details', { exact: false })
-      .click();
+    await page.getByText('Advanced', { exact: false }).click();
     await checkWidth();
   }
   for (const text of [
@@ -2186,6 +2241,46 @@ test('serves favicon, touch and manifest assets within the configured base path'
       (icon: { purpose: string }) => icon.purpose === 'maskable',
     ),
   ).toBe(true);
+  const inspectIcon = (url: string, maskable = false) =>
+    page.evaluate(
+      async ({ url, maskable }) => {
+        const image = new Image();
+        image.src = url;
+        await image.decode();
+        const canvas = document.createElement('canvas');
+        canvas.width = image.naturalWidth;
+        canvas.height = image.naturalHeight;
+        const context = canvas.getContext('2d')!;
+        context.drawImage(image, 0, 0);
+        const { data } = context.getImageData(
+          0,
+          0,
+          canvas.width,
+          canvas.height,
+        );
+        let transparent = 0,
+          outsideSafeArea = 0;
+        for (let i = 0; i < data.length; i += 4) {
+          if (data[i + 3] !== 255) transparent++;
+          const x = ((i / 4) % canvas.width) + 0.5 - canvas.width / 2;
+          const y = Math.floor(i / 4 / canvas.width) + 0.5 - canvas.height / 2;
+          if (
+            maskable &&
+            Math.hypot(x, y) > canvas.width * 0.4 &&
+            (data[i] !== 32 || data[i + 1] !== 59 || data[i + 2] !== 53)
+          )
+            outsideSafeArea++;
+        }
+        const corners = [
+          0,
+          canvas.width - 1,
+          canvas.width * (canvas.height - 1),
+          canvas.width * canvas.height - 1,
+        ].map((pixel) => Array.from(data.slice(pixel * 4, pixel * 4 + 4)));
+        return { transparent, outsideSafeArea, corners };
+      },
+      { url, maskable },
+    );
   for (const icon of manifest.icons) {
     const url = new URL(icon.src, manifestURL);
     expect(url.pathname.startsWith(base.pathname)).toBe(true);
@@ -2196,9 +2291,20 @@ test('serves favicon, touch and manifest assets within the configured base path'
     expect(`${body.readUInt32BE(16)}x${body.readUInt32BE(20)}`).toBe(
       icon.sizes,
     );
+    const pixels = await inspectIcon(url.href, icon.purpose === 'maskable');
+    expect(pixels.transparent).toBe(0);
+    expect(pixels.corners).toEqual(
+      Array.from({ length: 4 }, () => [32, 59, 53, 255]),
+    );
+    expect(pixels.outsideSafeArea).toBe(0);
   }
   const touch = links.find((link) => link.rel === 'apple-touch-icon')!;
   const apple = await (await request.get(touch.href)).body();
   expect(apple.readUInt32BE(16)).toBe(180);
   expect(apple.readUInt32BE(20)).toBe(180);
+  const applePixels = await inspectIcon(touch.href);
+  expect(applePixels.transparent).toBe(0);
+  expect(applePixels.corners).toEqual(
+    Array.from({ length: 4 }, () => [32, 59, 53, 255]),
+  );
 });

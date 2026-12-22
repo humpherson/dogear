@@ -84,9 +84,7 @@ it('renders a cached book summary before full details and quotes arrive', async 
   ).toBeInTheDocument();
   expect(screen.getByText('Loading your words…')).toBeInTheDocument();
   await act(async () => details.resolve(result.library_entry));
-  expect(
-    await screen.findByText('Full stored description'),
-  ).toBeInTheDocument();
+  expect(await screen.findByText('First published 2020')).toBeInTheDocument();
   expect(screen.getByText('Loading your words…')).toBeInTheDocument();
   await act(async () => quotes.resolve([result.quote_record]));
   expect(await screen.findByText('Saved words')).toBeInTheDocument();

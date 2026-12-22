@@ -168,12 +168,12 @@ test('Quick add captures OCR and definitions, creates empty entries, organises a
   const quotation = page
     .locator('.quote-card')
     .filter({ hasText: 'Words before organisation.' });
-  await quotation.getByRole('button', { name: 'Move', exact: true }).click();
-  const move = page.getByRole('alertdialog');
+  await quotation.getByRole('link', { name: 'Move', exact: true }).click();
+  const move = page.locator('main');
+  await move.getByRole('button', { name: /^Choose A future book/ }).click();
   await move
-    .getByLabel('Destination')
-    .selectOption({ label: 'A future book — Book' });
-  await move.getByRole('button', { name: 'Move quote', exact: true }).click();
+    .getByRole('button', { name: 'Save and move', exact: true })
+    .click();
   await expect(page).toHaveURL(bookUrl);
   await page.getByRole('button', { name: 'Delete', exact: true }).click();
   await page

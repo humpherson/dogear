@@ -55,8 +55,11 @@ export function BookPage() {
       <Link className="back-link" to="/library">
         ← Your library
       </Link>
-      <BookDetails book={entry.books} saved />
-      <DeleteLibraryEntry entry={entry} />
+      <BookDetails
+        book={entry.books}
+        saved
+        actions={<DeleteLibraryEntry entry={entry} />}
+      />
       {book.isPending && (
         <LoadingIndicator>Loading book details…</LoadingIndicator>
       )}

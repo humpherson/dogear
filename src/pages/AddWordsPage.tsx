@@ -1,3 +1,4 @@
+import { PageHeading } from '../components/ui/PageHeading';
 import { CollectionAppearanceFields } from '../components/collections/CollectionAppearanceFields';
 import { CollectionDetails } from '../components/collections/CollectionDetails';
 import {
@@ -15,7 +16,7 @@ import { useAuth } from '../features/auth/AuthProvider';
 import { LoadingIndicator } from '../components/ui/LoadingIndicator';
 import { useState, useCallback } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Link, useLocation, useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { BookPicker } from '../components/books/BookPicker';
 import { BookDetails } from '../components/books/BookDetails';
 import { QuoteForm } from '../components/quotes/QuoteForm';
@@ -131,17 +132,7 @@ export function AddWordsPage() {
   });
   return (
     <>
-      <Link className="back-link" to="/library">
-        ← Your library
-      </Link>
-      <div className="page-heading">
-        <div>
-          <p className="eyebrow">Make a little room for a good line</p>
-          <h1>
-            Keep words<span className="gold">.</span>
-          </h1>
-        </div>
-      </div>
+      <PageHeading title="Keep words" />
       <div className="editor-layout">
         <section>
           {collection ? (

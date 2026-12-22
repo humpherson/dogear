@@ -65,11 +65,15 @@ it('renaming updates cached titles without changing quote credits or another acc
 it('moving the last quote retains its empty source and seeds the destination from confirmed results', async () => {
   const client = new QueryClient();
   const destination = { ...entry, id: 'd', name: 'New place' };
-  const moved = { ...quote, collection_id: 'd' };
+  const moved = { ...quote, collection_id: 'd', text: 'Reviewed words' };
   const empty = { ...entry, quotes: [{ count: 0 }] };
   client.setQueryData(libraryKey('reader'), [entry]);
   client.setQueryData(collectionKey('reader', 'c'), entry);
   client.setQueryData(quotesKey('reader', 'c', 'collection'), [quote]);
+  client.setQueryData(heroKey('reader'), {
+    quote_id: quote.id,
+    text: quote.text,
+  });
   await cacheMovedQuote(client, 'reader', {
     quote_record: moved,
     source_kind: 'collection',
@@ -89,4 +93,28 @@ it('moving the last quote retains its empty source and seeds the destination fro
     moved,
   ]);
   expect(client.getQueryData(collectionKey('reader', 'c'))).toEqual(empty);
+  expect(client.getQueryData(heroKey('reader'))).toMatchObject({
+    text: 'Reviewed words',
+    user_book_id: 'd',
+  });
+});
+it('does not repopulate private caches after a move view exits', async () => {
+  const client = new QueryClient();
+  await cacheMovedQuote(
+    client,
+    'reader',
+    {
+      quote_record: { ...quote, collection_id: 'd' },
+      source_kind: 'collection',
+      source_id: 'c',
+      source_remaining_count: 0,
+      source_entry: { ...entry, quotes: [{ count: 0 }] },
+      destination_entry: { ...entry, id: 'd' },
+    },
+    () => false,
+  );
+  expect(client.getQueryData(libraryKey('reader'))).toBeUndefined();
+  expect(
+    client.getQueryData(quotesKey('reader', 'd', 'collection')),
+  ).toBeUndefined();
 });

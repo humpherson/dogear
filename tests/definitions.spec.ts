@@ -412,7 +412,7 @@ test('definitions share the quote lifecycle, dictionary selection, filters and p
   expect(stored.data.lookup_attribution.provider).toBe('free-dictionary-api');
   await page.getByRole('link', { name: 'Library', exact: true }).click();
   await expect(page.locator('.book-card').first()).toContainText(
-    '1 quote · 1 definition kept',
+    '1 quote · 1 definition',
   );
   // Refresh until the sampler chooses the definition; with two rows exclusion is deterministic.
   const hero = page.getByRole('region', { name: 'From your library' });
@@ -427,13 +427,18 @@ test('definitions share the quote lifecycle, dictionary selection, filters and p
   await hero
     .getByRole('link', { name: 'Words to Explore', exact: true })
     .click();
-  await card.getByRole('button', { name: 'Move', exact: true }).click();
-  const dialog = page.getByRole('alertdialog');
+  await card.getByRole('link', { name: 'Move', exact: true }).click();
+  const dialog = page.locator('main');
   await expect(dialog.getByLabel('Author or speaker')).toHaveCount(0);
-  await dialog.getByLabel('Destination').selectOption('new');
-  await dialog.getByLabel('New collection name').fill('Vocabulary');
   await dialog
-    .getByRole('button', { name: 'Move definition', exact: true })
+    .getByRole('button', { name: 'Create a collection', exact: true })
+    .click();
+  await dialog
+    .getByLabel('Collection name', { exact: true })
+    .fill('Vocabulary');
+  await dialog.getByRole('button', { name: 'Use this collection' }).click();
+  await dialog
+    .getByRole('button', { name: 'Save and move', exact: true })
     .click();
   await expect(page).toHaveURL(/#\/collections\//);
   await expect(
@@ -475,10 +480,10 @@ test('definitions share the quote lifecycle, dictionary selection, filters and p
   ).toHaveCount(1);
   await expect(
     page.locator('.book-card').filter({ hasText: 'Words to Explore' }),
-  ).toContainText('1 quote kept');
+  ).toContainText('1 quote');
   await expect(
     page.locator('.book-card').filter({ hasText: 'Vocabulary' }),
-  ).toContainText('0 words kept');
+  ).toContainText('0 words');
 });
 test('lookup failures and stale requests never block a manually saved definition', async ({
   page,

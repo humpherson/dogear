@@ -1,4 +1,4 @@
-import { MoveQuoteDialog } from './MoveQuoteDialog';
+import { Link } from 'react-router-dom';
 import { useAuth } from '../../features/auth/AuthProvider';
 import {
   cacheEditedQuote,
@@ -14,7 +14,6 @@ import { message, type SavedItemInput } from '../../lib/validation';
 import type { Quote, BookSummary, BookSearchResult } from '../../types';
 export function QuoteCard({
   quote,
-  book,
   onDeleted,
 }: {
   quote: Quote;
@@ -111,7 +110,9 @@ export function QuoteCard({
               <button className="text-button" onClick={() => setEditing(true)}>
                 Edit
               </button>
-              <MoveQuoteDialog quote={quote} book={book} />
+              <Link className="text-button" to={`/words/${quote.id}/move`}>
+                Move
+              </Link>
               <AlertDialog.Root open={confirm} onOpenChange={setConfirm}>
                 <AlertDialog.Trigger asChild>
                   <button className="text-button quote-delete">Delete</button>

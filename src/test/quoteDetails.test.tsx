@@ -24,7 +24,7 @@ it('saves a simple quotation without opening optional details', async () => {
 it('keeps attribution and reference drafts when the details are collapsed and saved', async () => {
   const submit = vi.fn();
   render(<QuoteForm collection onSubmit={submit} pending={false} />);
-  const toggle = screen.getByText('Add attribution and details');
+  const toggle = screen.getByText('Advanced');
   await userEvent.click(toggle);
   await userEvent.type(screen.getByLabelText(/Author or speaker/), 'A friend');
   await userEvent.type(screen.getByLabelText(/Reference/), 'Verse xiv');
@@ -63,5 +63,54 @@ it('reveals existing details when editing and reopens hidden validation errors',
     await screen.findByText('Use at most 5,000 characters.'),
   ).toBeVisible();
   expect(screen.getByLabelText(/A note to yourself/)).toBeVisible();
+  expect(screen.getByLabelText(/A note to yourself/)).toHaveFocus();
+});
+it('can start Advanced collapsed while preserving existing move details', async () => {
+  const submit = vi.fn();
+  render(
+    <QuoteForm
+      collection
+      defaultDetailsOpen={false}
+      pending={false}
+      onSubmit={submit}
+      initial={{
+        text: 'Words to move',
+        note: 'Private note',
+        page_number: '42',
+        credit_author: 'Original writer',
+        credit_source: 'Original source',
+      }}
+    />,
+  );
+  expect(screen.getByLabelText(/Author or speaker/)).not.toBeVisible();
+  expect(screen.getByLabelText(/A note to yourself/)).not.toBeVisible();
+  await userEvent.click(screen.getByRole('button', { name: 'Save changes' }));
+  await waitFor(() => expect(submit).toHaveBeenCalled());
+  expect(submit.mock.calls[0][0]).toMatchObject({
+    note: 'Private note',
+    page_number: '42',
+    credit_author: 'Original writer',
+    credit_source: 'Original source',
+  });
+});
+it('reveals invalid details even when the editor starts collapsed', async () => {
+  render(
+    <QuoteForm
+      collection
+      defaultDetailsOpen={false}
+      pending={false}
+      onSubmit={vi.fn()}
+      initial={{
+        text: 'Words to move',
+        note: 'A'.repeat(5001),
+        page_number: '',
+      }}
+    />,
+  );
+  expect(screen.getByLabelText(/A note to yourself/)).not.toBeVisible();
+  await userEvent.click(screen.getByRole('button', { name: 'Save changes' }));
+  expect(
+    await screen.findByText('Use at most 5,000 characters.'),
+  ).toBeVisible();
   expect(screen.getByLabelText(/A note to yourself/)).toHaveFocus();
 });

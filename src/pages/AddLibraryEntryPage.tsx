@@ -1,9 +1,10 @@
+import { PageHeading } from '../components/ui/PageHeading';
 import { useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Link, useNavigate } from 'react-router-dom';
+import { useNavigate } from 'react-router-dom';
 import { BookSearch } from '../components/books/BookSearch';
 import { BookDetails } from '../components/books/BookDetails';
 import { CollectionAppearanceFields } from '../components/collections/CollectionAppearanceFields';
@@ -74,19 +75,10 @@ export function AddLibraryEntryPage() {
     mutation.isPending || (!!needsDescription && description.isPending);
   return (
     <>
-      <Link className="back-link" to="/library">
-        ← Your library
-      </Link>
-      <div className="page-heading">
-        <div>
-          <h1>
-            Add book or collection<span className="gold">.</span>
-          </h1>
-          <p className="muted">
-            Give future words a home. You can add the words later.
-          </p>
-        </div>
-      </div>
+      <PageHeading
+        title="Add book or collection"
+        description="You can add the words later."
+      />
       <section className="paper-panel">
         <div
           className="item-type-switch"

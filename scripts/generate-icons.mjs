@@ -17,18 +17,19 @@ const viewBox = logo
   .map(Number);
 if (!viewBox || viewBox.length !== 4)
   throw new Error('The logo needs a viewBox.');
-function circularIcon(width) {
+function appIcon(width, circular = false) {
   const height = (width * viewBox[3]) / viewBox[2];
   const inset = logo.replace(
     '<svg ',
     `<svg x="${(512 - width) / 2}" y="${(512 - height) / 2}" width="${width}" height="${height}" `,
   );
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512"><title>Dog-eared</title><rect width="512" height="512" rx="256" fill="#203b35"/>${inset}</svg>\n`;
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512"><title>Dog-eared</title><rect width="512" height="512"${circular ? ' rx="256"' : ''} fill="#203b35"/>${inset}</svg>\n`;
 }
 
 // A 352px-wide mark fits wholly inside the maskable icon's central safe circle.
-const icon = circularIcon(448);
-const maskable = circularIcon(352);
+const icon = appIcon(448, true);
+const installIcon = appIcon(448);
+const maskable = appIcon(352);
 await writeFile(new URL('favicon.svg', publicDir), icon);
 const browser = await chromium.launch();
 try {
@@ -56,9 +57,9 @@ try {
     ['favicon-16x16.png', 16, icon],
     ['favicon-32x32.png', 32, icon],
     ['favicon-96x96.png', 96, icon],
-    ['apple-touch-icon.png', 180, icon],
-    ['web-app-manifest-192x192.png', 192, icon],
-    ['web-app-manifest-512x512.png', 512, icon],
+    ['apple-touch-icon.png', 180, installIcon],
+    ['web-app-manifest-192x192.png', 192, installIcon],
+    ['web-app-manifest-512x512.png', 512, installIcon],
     ['web-app-manifest-maskable-512x512.png', 512, maskable],
   ]) {
     const result = await render(source, size);

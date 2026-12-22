@@ -30,7 +30,10 @@ const entry: LibraryBook = {
   quotes: [{ count: 2 }],
 };
 afterEach(() => vi.restoreAllMocks());
-function renderPicker(onSelect = vi.fn()) {
+function renderPicker(
+  onSelect = vi.fn(),
+  excludeParent?: { kind: 'book' | 'collection'; id: string },
+) {
   return render(
     <AuthContext.Provider
       value={{
@@ -45,11 +48,31 @@ function renderPicker(onSelect = vi.fn()) {
           new QueryClient({ defaultOptions: { queries: { retry: false } } })
         }
       >
-        <BookPicker onSelect={onSelect} />
+        <BookPicker
+          onSelect={onSelect}
+          excludeParent={excludeParent}
+          moving={!!excludeParent}
+        />
       </QueryClientProvider>
     </AuthContext.Provider>,
   );
 }
+it('excludes the source parent when moving and opens discovery if no other destinations exist', async () => {
+  vi.spyOn(library, 'getLibrary').mockResolvedValue([entry]);
+  renderPicker(vi.fn(), { kind: 'book', id: entry.id });
+  await screen.findByRole('combobox', { name: 'Find a book' });
+  await userEvent.click(
+    screen.getByRole('button', { name: 'Choose from your library' }),
+  );
+  expect(
+    await screen.findByText(
+      'Find a new book or create a collection for these words.',
+    ),
+  ).toBeVisible();
+  expect(
+    screen.queryByRole('button', { name: /^Choose A Book Already Kept/ }),
+  ).not.toBeInTheDocument();
+});
 it('filters saved books locally and selects a legacy book with its catalog ID intact', async () => {
   vi.spyOn(library, 'getLibrary').mockResolvedValue([entry]);
   const search = vi.spyOn(booksApi, 'searchBooks');
@@ -69,7 +92,8 @@ it('filters saved books locally and selects a legacy book with its catalog ID in
   const choice = screen.getByRole('button', {
     name: /^Choose A Book Already Kept/,
   });
-  expect(choice).toHaveTextContent('2 quotes kept');
+  expect(choice).toHaveTextContent('2 quotes');
+  expect(choice).not.toHaveTextContent('kept');
   choice.focus();
   await user.keyboard('{Enter}');
   expect(select).toHaveBeenCalledWith(entry.books, entry.id);

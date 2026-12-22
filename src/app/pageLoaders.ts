@@ -21,3 +21,9 @@ export const loadCollectionPage = collection.load;
 export const LibraryPage = library.Page;
 export const BookPage = book.Page;
 export const CollectionPage = collection.Page;
+const moveItem = preloadablePage(() =>
+  import('../pages/MoveItemPage').then((module) => ({
+    default: module.MoveItemPage,
+  })),
+);
+export const MoveItemPage = moveItem.Page;

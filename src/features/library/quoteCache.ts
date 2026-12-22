@@ -284,6 +284,7 @@ export async function cacheMovedQuote(
   client: QueryClient,
   userId: string,
   result: MovedQuote,
+  isActive: () => boolean = () => true,
 ) {
   if (
     result.quote_record.user_id !== userId ||
@@ -295,6 +296,7 @@ export async function cacheMovedQuote(
     kind = isCollection(target) ? 'collection' : 'book';
   await cancelReads(client, userId, result.source_id, result.source_kind);
   await cancelReads(client, userId, target.id, kind);
+  if (!isActive()) return;
   updateEntry(
     client,
     userId,
@@ -321,6 +323,7 @@ export async function cacheMovedQuote(
     old?.quote_id === result.quote_record.id
       ? {
           ...old,
+          text: result.quote_record.text,
           item_type: result.quote_record.item_type || 'quote',
           term: result.quote_record.term,
           lookup_attribution: result.quote_record.lookup_attribution,

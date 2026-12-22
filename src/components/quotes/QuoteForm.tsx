@@ -29,6 +29,9 @@ export function QuoteForm({
   disabled = false,
   pendingLabel = 'Saving…',
   submitLabel,
+  showActions = true,
+  formId,
+  defaultDetailsOpen,
 }: {
   itemType?: 'quote' | 'definition';
   onDraftChange?: (draft: EditorFields) => void;
@@ -43,6 +46,9 @@ export function QuoteForm({
   pending: boolean;
   pendingLabel?: string;
   submitLabel?: string;
+  showActions?: boolean;
+  formId?: string;
+  defaultDetailsOpen?: boolean;
   disabled?: boolean;
   error?: string;
   onCancel?: () => void;
@@ -53,14 +59,16 @@ export function QuoteForm({
   const [imageOpen, setImageOpen] = useState(false);
   const [imageApplied, setImageApplied] = useState(false);
   const focusAfterImage = useRef(false);
-  const [detailsOpen, setDetailsOpen] = useState(() =>
-    Boolean(
-      initial &&
-      (initial.page_number ||
-        initial.note ||
-        initial.credit_author ||
-        initial.credit_source),
-    ),
+  const [detailsOpen, setDetailsOpen] = useState(
+    () =>
+      defaultDetailsOpen ??
+      Boolean(
+        initial &&
+        (initial.page_number ||
+          initial.note ||
+          initial.credit_author ||
+          initial.credit_source),
+      ),
   );
   const {
     register,
@@ -119,6 +127,7 @@ export function QuoteForm({
   }, [errors, setFocus]);
   return (
     <form
+      id={formId}
       autoComplete="off"
       name="quote-editor"
       onChange={() => onDraftChange?.(getValues())}
@@ -257,9 +266,7 @@ export function QuoteForm({
         onToggle={(event) => setDetailsOpen(event.currentTarget.open)}
       >
         <summary>
-          {showCredits || definition
-            ? 'Add attribution and details'
-            : 'Add details'}{' '}
+          {showCredits || definition ? 'Advanced' : 'Add details'}{' '}
           <span className="muted">(optional)</span>
         </summary>
         {(showCredits || definition) && (
@@ -343,33 +350,35 @@ export function QuoteForm({
           Collection names, notes, references and account details stay private.
         </p>
       )}
-      <div className="actions">
-        <button
-          disabled={pending || disabled || imageOpen}
-          type="submit"
-          aria-busy={pending}
-        >
-          {pending && <Spinner />}
-          {pending
-            ? pendingLabel
-            : submitLabel ||
-              (initial && !creating
-                ? 'Save changes'
-                : definition
-                  ? 'Keep this definition'
-                  : 'Keep this quote')}
-        </button>
-        {onCancel && (
+      {showActions && (
+        <div className="actions">
           <button
-            type="button"
-            className="secondary"
-            onClick={onCancel}
-            disabled={pending}
+            disabled={pending || disabled || imageOpen}
+            type="submit"
+            aria-busy={pending}
           >
-            Cancel
+            {pending && <Spinner />}
+            {pending
+              ? pendingLabel
+              : submitLabel ||
+                (initial && !creating
+                  ? 'Save changes'
+                  : definition
+                    ? 'Keep this definition'
+                    : 'Keep this quote')}
           </button>
-        )}
-      </div>
+          {onCancel && (
+            <button
+              type="button"
+              className="secondary"
+              onClick={onCancel}
+              disabled={pending}
+            >
+              Cancel
+            </button>
+          )}
+        </div>
+      )}
     </form>
   );
 }

@@ -42,3 +42,12 @@ it('does not add an empty description', () => {
   const { container } = render(<BookDetails book={book} />);
   expect(container.querySelector('.description')).toBeNull();
 });
+it('omits descriptions and the Open Library link from saved books', () => {
+  const { container } = render(
+    <BookDetails saved book={{ ...book, description: 'Stored description' }} />,
+  );
+  expect(container.querySelector('h1')).toHaveTextContent('A book');
+  expect(container.querySelector('.description')).toBeNull();
+  expect(container.querySelector('.book-description')).toBeNull();
+  expect(container.querySelector('a[href*="openlibrary.org"]')).toBeNull();
+});

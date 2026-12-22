@@ -109,7 +109,7 @@ export function CollectionPage() {
               }}
             >
               <Dialog.Trigger asChild>
-                <button className="secondary">Edit collection</button>
+                <button className="text-button">Edit collection</button>
               </Dialog.Trigger>
               <Dialog.Portal>
                 <Dialog.Overlay className="dialog-overlay" />

@@ -1,6 +1,7 @@
+import { PageHeading } from '../components/ui/PageHeading';
 import { useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { Link, useNavigate } from 'react-router-dom';
+import { useNavigate } from 'react-router-dom';
 import { QuoteForm } from '../components/quotes/QuoteForm';
 import { useAuth } from '../features/auth/AuthProvider';
 import { useActiveView } from '../features/auth/useActiveView';
@@ -44,21 +45,7 @@ export function QuickAddPage() {
   });
   return (
     <>
-      <Link className="back-link" to="/library">
-        ← Your library
-      </Link>
-      <div className="page-heading">
-        <div>
-          <p className="eyebrow">Save now, organise later</p>
-          <h1>
-            Quick add<span className="gold">.</span>
-          </h1>
-          <p className="muted">
-            Keep the words while they’re with you. Your Quick add collection
-            gives them a home.
-          </p>
-        </div>
-      </div>
+      <PageHeading title="Quick add" />
       <section className="paper-panel quick-add-editor">
         <div
           className="item-type-switch"

@@ -175,7 +175,7 @@ export function CollectionAppearanceFields({
             >
               {selectedName === 'Saved colour' && (
                 <p className="hint">
-                  Your saved colour is kept until you choose a swatch.
+                  Your saved colour stays until you choose a swatch.
                 </p>
               )}
               <div className="colour-swatches">

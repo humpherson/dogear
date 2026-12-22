@@ -93,7 +93,7 @@ export function LibraryPage() {
                   ? 'Collection'
                   : entry.books.authors.join(', ') || 'Unknown author'}
               </p>
-              <span className="quote-count">{countLabel(entry)} kept</span>
+              <span className="quote-count">{countLabel(entry)}</span>
             </Link>
           ))}
         </div>

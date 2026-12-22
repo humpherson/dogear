@@ -317,7 +317,7 @@ describe('library and quote interactions', () => {
     expect(
       await screen.findByRole('heading', { name: 'A book' }),
     ).toBeInTheDocument();
-    expect(screen.getByText('2 quotes kept')).toBeInTheDocument();
+    expect(screen.getByText('2 quotes')).toBeInTheDocument();
     expect(screen.getAllByRole('link', { name: /A book/ })).toHaveLength(1);
   });
   const quote: Quote = {

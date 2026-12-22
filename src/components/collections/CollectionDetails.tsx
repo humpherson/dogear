@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import { findCollectionIcon } from './collectionIcons';
 import type { CollectionDraft } from '../../types';
+import { EntryDetails } from '../library/EntryDetails';
 export const defaultAppearance = {
   icon: 'layers' as const,
   background_colour: '#f5f0e6',
@@ -39,18 +40,15 @@ export function CollectionDetails({
   actions,
   ...collection
 }: CollectionDraft & { primary?: boolean; actions?: ReactNode }) {
-  const Heading = primary ? 'h1' : 'h2';
   return (
-    <section
-      className={`book-details entry-details ${primary ? 'saved-entry' : 'selected-entry'}`}
+    <EntryDetails
+      primary={primary}
+      label="Collection"
+      title={collection.name}
+      cover={<CollectionCover {...collection} large />}
+      actions={actions}
     >
-      <CollectionCover {...collection} large />
-      <div className="entry-identity">
-        <p className="eyebrow">Collection</p>
-        <Heading>{collection.name}</Heading>
-        <p className="muted">A place for words from anywhere.</p>
-        {actions && <div className="entry-actions">{actions}</div>}
-      </div>
-    </section>
+      <p>A place for words from anywhere.</p>
+    </EntryDetails>
   );
 }

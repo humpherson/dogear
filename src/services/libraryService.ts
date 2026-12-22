@@ -92,6 +92,22 @@ export async function getQuotes(
   if (error) throw error;
   return data as unknown as Quote[];
 }
+export async function getLibraryItem(
+  id: string,
+  userId: string,
+  signal?: AbortSignal,
+): Promise<Quote | null> {
+  const request = db()
+    .from('quotes')
+    .select('*')
+    .eq('id', id)
+    .eq('user_id', userId);
+  const { data, error } = await (
+    signal ? request.abortSignal(signal) : request
+  ).maybeSingle();
+  if (error) throw error;
+  return data as unknown as Quote | null;
+}
 export async function getProfile(id: string) {
   const { data, error } = await db()
     .from('profiles')

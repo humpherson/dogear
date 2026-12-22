@@ -1,5 +1,10 @@
 import { Wordmark } from '../components/layout/Wordmark';
-import { LibraryPage, BookPage, CollectionPage } from './pageLoaders';
+import {
+  LibraryPage,
+  BookPage,
+  CollectionPage,
+  MoveItemPage,
+} from './pageLoaders';
 import { AuthPage } from '../pages/AuthPage';
 import { AddWordsPage } from '../pages/AddWordsPage';
 import { QuickAddPage } from '../pages/QuickAddPage';
@@ -100,6 +105,7 @@ export function App({ callbackError }: { callbackError?: string }) {
                 />
                 <Route path="words/new" element={<AddWordsPage />} />
                 <Route path="words/quick" element={<QuickAddPage />} />
+                <Route path="words/:itemId/move" element={<MoveItemPage />} />
                 <Route path="library/new" element={<AddLibraryEntryPage />} />
                 <Route path="quotes/new" element={<AddWordsPage />} />
                 <Route

@@ -20,9 +20,13 @@ import { Accordion } from '../ui/Accordion';
 export function BookPicker({
   onSelect,
   onSelectCollection,
+  excludeParent,
+  moving = false,
 }: {
   onSelect: (book: SelectedBook, userBookId?: string) => void;
   onSelectCollection?: (collection: CollectionEntry | CollectionDraft) => void;
+  excludeParent?: { kind: 'book' | 'collection'; id: string };
+  moving?: boolean;
 }) {
   const { session } = useAuth();
   const [filter, setFilter] = useState(''),
@@ -31,18 +35,24 @@ export function BookPicker({
     [nameError, setNameError] = useState('');
   const id = useId(),
     library = useQuery(libraryQueryOptions(session?.user.id));
-  const activeSection =
-    chosenSection ?? (library.data?.length ? 'library' : 'new');
-  const term = filter.trim().toLocaleLowerCase();
-  const matches =
-    library.data?.filter((entry) =>
-      (isCollection(entry)
-        ? entry.name
-        : `${entry.books.title} ${entry.books.authors.join(' ')}`
-      )
-        .toLocaleLowerCase()
-        .includes(term),
+  const entries =
+    library.data?.filter(
+      (entry) =>
+        !(
+          excludeParent?.id === entry.id &&
+          excludeParent.kind === (isCollection(entry) ? 'collection' : 'book')
+        ),
     ) || [];
+  const activeSection = chosenSection ?? (entries.length ? 'library' : 'new');
+  const term = filter.trim().toLocaleLowerCase();
+  const matches = entries.filter((entry) =>
+    (isCollection(entry)
+      ? entry.name
+      : `${entry.books.title} ${entry.books.authors.join(' ')}`
+    )
+      .toLocaleLowerCase()
+      .includes(term),
+  );
   const [appearance, setAppearance] = useState<CollectionAppearance>({});
   return (
     <div className="book-picker">
@@ -64,9 +74,6 @@ export function BookPicker({
             title: 'Choose from your library',
             content: (
               <>
-                <p className="muted">
-                  Keep more words in a book or collection you’ve already saved.
-                </p>
                 {library.isPending ? (
                   <LoadingIndicator>Loading your books…</LoadingIndicator>
                 ) : library.isError ? (
@@ -80,14 +87,20 @@ export function BookPicker({
                       Retry library
                     </button>
                   </div>
-                ) : !library.data.length ? (
+                ) : !entries.length ? (
                   <p className="hint">
-                    Your library is empty. Find a new book or create a
-                    collection to begin.
+                    {moving
+                      ? 'Find a new book or create a collection for these words.'
+                      : 'Your library is empty. Find a new book or create a collection to begin.'}
                   </p>
                 ) : (
                   <>
-                    <label htmlFor={`${id}-filter`}>Filter your library</label>
+                    <label
+                      className="library-filter-label"
+                      htmlFor={`${id}-filter`}
+                    >
+                      Filter your library
+                    </label>
                     <input
                       autoComplete="off"
                       id={`${id}-filter`}
@@ -136,7 +149,7 @@ export function BookPicker({
                                       'Unknown author'}
                                 </span>{' '}
                                 <span className="muted">
-                                  {countLabel(entry)} kept
+                                  {countLabel(entry)}
                                 </span>
                               </span>
                             </button>
@@ -178,9 +191,9 @@ export function BookPicker({
                 }}
               >
                 <p className="muted">
-                  Keep original thoughts, lyrics, quotes and definitions from
-                  anywhere. Save the first item here, or use Add book or
-                  collection in your library to create an empty collection.
+                  {moving
+                    ? 'Give these words a new home.'
+                    : 'Keep thoughts, lyrics, quotes and definitions together in a collection.'}
                 </p>
                 <label htmlFor={`${id}-collection`}>Collection name</label>
                 <input

@@ -333,6 +333,10 @@ export type Database = {
         Args: { entry_id: string; entry_kind: string; summary_only?: boolean };
         Returns: Json;
       };
+      move_library_item: {
+        Args: { item?: Json; item_id: string; target: Json };
+        Returns: Json;
+      };
       move_quote: {
         Args: {
           credits?: Json;

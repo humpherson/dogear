@@ -108,6 +108,22 @@ export type MovedQuote = {
   source_entry: FullLibraryEntry | null;
   destination_entry: FullLibraryEntry;
 };
+export type MoveItemTarget =
+  MoveTarget | { kind: 'book'; book: BookSearchResult };
+export async function moveLibraryItem(
+  id: string,
+  target: MoveItemTarget,
+  input: SavedItemInput,
+): Promise<MovedQuote> {
+  const { data, error } = await db().rpc('move_library_item', {
+    item_id: id,
+    target,
+    item: savedItemSchema.parse(input),
+  });
+  if (error) throw error;
+  if (!data) throw new Error('The words could not be moved.');
+  return data as unknown as MovedQuote;
+}
 export async function moveQuote(
   id: string,
   target: MoveTarget,
