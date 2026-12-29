@@ -1,7 +1,12 @@
 import { normaliseTerm } from '../../services/dictionaryService';
 import { Camera } from 'lucide-react';
 import { Spinner } from '../ui/LoadingIndicator';
-import { lazy, Suspense, useEffect, useId, useRef, useState } from 'react';
+import { Suspense, useEffect, useId, useRef, useState } from 'react';
+import {
+  ImageTextDialog,
+  preloadImageTextDialog,
+  usePreloadImageTextDialog,
+} from './imageTextDialogLoader';
 import { useForm, useWatch, type Resolver } from 'react-hook-form';
 import { DictionaryLookup } from './DictionaryLookup';
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -11,7 +16,6 @@ import {
   type SavedItemInput,
   type EditorFields,
 } from '../../lib/validation';
-const ImageTextDialog = lazy(() => import('./ImageTextDialog'));
 export function QuoteForm({
   itemType = 'quote',
   onDraftChange,
@@ -53,6 +57,7 @@ export function QuoteForm({
   error?: string;
   onCancel?: () => void;
 }) {
+  usePreloadImageTextDialog();
   const definition = itemType === 'definition';
   const id = useId();
   const form = useRef<HTMLFormElement>(null);
@@ -201,6 +206,9 @@ export function QuoteForm({
           aria-label="Extract text from image"
           title="Extract text from image"
           disabled={pending || disabled || imageOpen}
+          onMouseEnter={preloadImageTextDialog}
+          onFocus={preloadImageTextDialog}
+          onTouchStart={preloadImageTextDialog}
           onClick={() => setImageOpen(true)}
         >
           <Camera size={22} aria-hidden="true" />
@@ -217,8 +225,9 @@ export function QuoteForm({
       {imageOpen && (
         <Suspense
           fallback={
-            <div role="status">
-              Loading photo tools…{' '}
+            <div role="status" className="loading-indicator">
+              <Spinner />
+              <span>Loading photo tools…</span>
               <button
                 type="button"
                 className="text-button"

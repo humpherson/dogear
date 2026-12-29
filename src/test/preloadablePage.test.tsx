@@ -3,6 +3,20 @@ import { act, render, screen } from '@testing-library/react';
 import { expect, it, vi } from 'vitest';
 import { preloadablePage } from '../app/preloadablePage';
 const ready = { default: () => <h1>Ready page</h1> };
+it('passes current props to a resolved component without a loading flash', async () => {
+  const { load, Page } = preloadablePage(async () => ({
+    default: ({ label }: { label: string }) => <h1>{label}</h1>,
+  }));
+  await load();
+  const view = render(
+    <Suspense fallback={<p role="status">Loading code</p>}>
+      <Page label="First value" />
+    </Suspense>,
+  );
+  expect(screen.queryByRole('status')).not.toBeInTheDocument();
+  view.rerender(<Page label="Current value" />);
+  expect(screen.getByRole('heading')).toHaveTextContent('Current value');
+});
 it('renders a preloaded page without showing or invoking a Suspense fallback on first use', async () => {
   const importPage = vi.fn().mockResolvedValue(ready);
   const { load, Page } = preloadablePage(importPage);

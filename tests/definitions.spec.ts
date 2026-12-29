@@ -66,6 +66,59 @@ async function add(page: Page) {
   await expect(page.getByLabel('The words you want to keep')).not.toBeFocused();
 }
 
+test('shows cancellable photo-code loading feedback before starting OCR', async ({
+  page,
+}) => {
+  await login(page);
+  let release!: () => void;
+  const held = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  const ocrRequests: string[] = [];
+  page.on('request', (request) => {
+    if (request.url().includes('/ocr/')) ocrRequests.push(request.url());
+  });
+  // Install before mounting the editor so idle/intent preloads are held too.
+  await page.route('**/assets/ImageTextDialog-*.js', async (route) => {
+    await held;
+    await route.continue();
+  });
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await add(page);
+  const trigger = page.getByRole('button', {
+    name: 'Extract text from image',
+    exact: true,
+  });
+  const status = page
+    .getByRole('status')
+    .filter({ hasText: 'Loading photo tools…' });
+  const dialog = page.getByRole('dialog', { name: 'Extract text from image' });
+  try {
+    await trigger.click();
+    await expect(status).toBeVisible();
+    const spinner = status.locator('.spinner');
+    await expect(spinner).toBeVisible();
+    await expect(spinner).toHaveCSS('animation-name', 'none');
+    await expect(spinner).toHaveAttribute('aria-hidden', 'true');
+    expect(ocrRequests).toEqual([]);
+    await status.getByRole('button', { name: 'Cancel' }).click();
+    await expect(status).toHaveCount(0);
+    const response = page.waitForResponse((response) =>
+      /\/assets\/ImageTextDialog-.*\.js/.test(response.url()),
+    );
+    release();
+    await (await response).finished();
+    await expect(dialog).toHaveCount(0);
+    expect(ocrRequests).toEqual([]);
+    await trigger.click();
+    await expect(dialog).toBeVisible();
+    await expect.poll(() => ocrRequests.length).toBeGreaterThan(0);
+    await dialog.getByRole('button', { name: 'Cancel' }).click();
+  } finally {
+    release();
+  }
+});
+
 test('extracts a cropped photo locally, preserves drafts and saves reviewed words', async ({
   page,
   context,
